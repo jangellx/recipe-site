@@ -47,7 +47,9 @@ test("says nothing when it isn't clear", () => {
 test("follows the size and units", () => {
   assert.equal(one(["2 cups flour", "1 cup sugar, divided"], "Mix flour and 1/2 cup sugar.", "double"), "Mix flour (4 cups) and 1/2 cup sugar (doubled: 1 cup).");
   assert.equal(one(["1 cup flour"], "Add flour (1 cup).", "half"), "Add flour (1 cup, halved: ½ cup).");
+  assert.equal(one(["4 eggs", "1 cup flour"], "Beat the eggs, then add flour (1 cup).", "quarter"), "Beat the eggs (1), then add flour (1 cup, quartered: ¼ cup).");
   assert.equal(one(["1 each 15-oz can beans"], "Add the beans.", "double"), "Add the beans (2 × 15-oz cans).");
+  assert.equal(one(["1 each 15-oz can beans"], "Add the beans.", "quarter"), "Add the beans (¼ of a 15-oz can).");
   assert.equal(one(["2 tbsp cream"], "Add 1 tablespoon of the cream (or 2 tablespoons for 4 servings).", "double"), "Add 1 tablespoon of the cream (or 2 tablespoons for 4 servings).");
 });
 

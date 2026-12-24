@@ -348,7 +348,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
                 </nav>
               )}
             </div>
-            {size && <p class="tip">These amounts, the ones in brackets in the steps, and the servings are {size === "half" ? "halved" : "doubled"}. Anything else in the steps, such as water, pan sizes and cooking times, is for the original recipe.</p>}
+            {size && <p class="tip">These amounts, the ones in brackets in the steps, and the servings are {SIZES[size].word}. Anything else in the steps, such as water, pan sizes and cooking times, is for the original recipe.</p>}
             <ul class="ingredients">{r.ingredients.map((i) => <li><Changed text={i} /></li>)}</ul>
           </section>
           <section>

@@ -63,3 +63,14 @@ test("long decimals become fractions", () => {
   assert.equal(scaleIngredient("0.66666668653488 cup sugar", 2), "1 ⅓ cups sugar");
   assert.equal(scaleIngredient("0.66666668653488 cup sugar", 0.5), "⅓ cup sugar");
 });
+
+test("a quarter comes out in things you can measure", () => {
+  for (const [line, quarter] of [
+    ["4 eggs", "1 egg"], ["1 egg", "¼ egg (beat 1, use about 2¼ tsp)"], ["2 eggs", "½ egg (beat 1, use about 1½ tbsp)"], ["3 egg yolks", "¾ egg yolk (beat 1, use about 2¼ tsp)"], ["5 eggs", "1 ¼ eggs (for the quarter, beat 1, use about 2¼ tsp)"],
+    ["1/4 cup milk", "1 tbsp milk"], ["1/3 cup milk", "1 tbsp + 1 tsp milk"], ["3/4 cup milk", "3 tbsp milk"], ["1 tablespoon oil", "¾ teaspoon oil"], ["1/2 tsp salt", "⅛ tsp salt"], ["3/4 tsp salt", "3/16 tsp salt"], ["1/4 tsp salt", "1/16 tsp salt"], ["1/8 tsp salt", "a pinch of salt"],
+    ["Apples 2, peeled", "Apples ½, peeled"], ["Puff Pastry 1 thawed sheet", "Puff Pastry ¼ thawed sheet"], ["Steak cut into 2 pieces", "Steak cut into 2 pieces"], ["Flour type 00", "Flour type 00"],
+  ]) assert.equal(scaleIngredient(line, 0.25), quarter);
+  assert.equal(scaleServings("60 cookies", 0.25), "15 cookies");
+  assert.equal(scaleServings("3 dozen cookies", 0.25), "9 cookies");
+  assert.equal(scaleServings("4 dozen", 0.25), "1 dozen");
+});

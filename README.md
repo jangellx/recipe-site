@@ -65,7 +65,7 @@ An email can be pasted on the Add page, or forwarded: the Worker's `email` handl
 
 ## Sizes
 
-A recipe page has ½×, 1× and 2× (`?size=half`, `?size=double`), worked out by `src/scale.ts` each time and never saved. Ingredient amounts, the amounts in the steps and servings change, on the page and in what HomeView reads.
+A recipe page has ¼×, ½×, 1× and 2× (`?size=quarter`, `?size=half`, `?size=double`), worked out by `src/scale.ts` each time and never saved. Ingredient amounts, the amounts in the steps and servings change, on the page and in what HomeView reads.
 
 Where a line gives both volume and weight, only one shows (`?units=weight`, `src/units.ts`).
 

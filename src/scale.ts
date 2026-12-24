@@ -1,11 +1,12 @@
-// Half and double sizes. Ingredient amounts and the servings change here, and src/amounts.ts puts
+// Quarter, half and double sizes. Ingredient amounts and the servings change here, and src/amounts.ts puts
 // those amounts in the steps. Pan sizes and times don't change, because they can't be adjusted reliably.
 import type { Recipe } from "./recipe.ts";
 
-export const SIZES: Record<string, { by: number; label: string }> = {
-  half: { by: 0.5, label: "½×" },
-  "": { by: 1, label: "1×" },
-  double: { by: 2, label: "2×" },
+export const SIZES: Record<string, { by: number; label: string; word: string }> = {
+  quarter: { by: 0.25, label: "¼×", word: "quartered" },
+  half: { by: 0.5, label: "½×", word: "halved" },
+  "": { by: 1, label: "1×", word: "" },
+  double: { by: 2, label: "2×", word: "doubled" },
 };
 
 const GLYPHS: Record<string, number> = { "⅛": 1 / 8, "¼": 1 / 4, "⅓": 1 / 3, "⅜": 3 / 8, "½": 1 / 2, "⅝": 5 / 8, "⅔": 2 / 3, "¾": 3 / 4, "⅞": 7 / 8, "⅙": 1 / 6, "⅚": 5 / 6, "⅕": 1 / 5, "⅖": 2 / 5, "⅗": 3 / 5, "⅘": 4 / 5 };
@@ -34,7 +35,8 @@ export function show(n: number, metric = false): string {
   if (Math.abs(part) < 0.011) return String(whole);
   const [glyph] = Object.entries(GLYPHS).find(([g, v]) => !"⅕⅖⅗⅘".includes(g) && Math.abs(v - part) < 0.008) ?? [];
   if (glyph) return whole ? `${whole} ${glyph}` : glyph;
-  if (Math.abs(n - 1 / 16) < 0.001) return "1/16";
+  // A quarter of ¾ tsp is 3/16, which is ⅛ and half of another.
+  if (n < 1 && Math.abs(n * 16 - Math.round(n * 16)) < 0.01) return `${Math.round(n * 16)}/16`;
   return String(Math.round(n * 100) / 100);
 }
 
@@ -64,6 +66,7 @@ export function measurable(n: number, unit: string): string | undefined {
     const spoons = [teaspoons >= 3 && `${Math.floor(teaspoons / 3)} tbsp`, teaspoons % 3 > 0 && `${teaspoons % 3} tsp`];
     return [whole + half > 0 && `${show(whole + half)} cup${whole + half > 1 ? "s" : ""}`, ...spoons].filter(Boolean).join(" + ");
   }
+  if (/^(tsps?|teaspoons?)$/i.test(unit) && n < 0.06) return "a pinch";
   if (/^(tbsps?|tablespoons?)$/i.test(unit) && n < 0.99) return name(n * 3, "tsp", "teaspoon");
 }
 
@@ -72,13 +75,18 @@ const plural = (unit: string, n: number) =>
     ? unit.replace(/s$/i, "") + (n > 1.001 ? "s" : "") : unit;
 
 // A large egg is about 3 tbsp beaten: 2 of white and 1 of yolk.
-const HALVES: Record<string, string> = { egg: "1½ tbsp", "egg white": "1 tbsp", "egg yolk": "1½ tsp" };
+const PARTS: Record<string, Record<string, string>> = {
+  egg: { "¼": "2¼ tsp", "½": "1½ tbsp", "¾": "2¼ tbsp" },
+  "egg white": { "¼": "1½ tsp", "½": "1 tbsp", "¾": "1½ tbsp" },
+  "egg yolk": { "¼": "¾ tsp", "½": "1½ tsp", "¾": "2¼ tsp" },
+};
+const PART_NAMES: Record<string, string> = { "¼": "quarter", "½": "half", "¾": "three quarters" };
 
-/** Half an egg can be measured, so this says how. */
-function halfEgg(n: string, noun: string): string {
-  const half = HALVES[noun.toLowerCase()];
-  if (!half || !n.endsWith("½")) return "";
-  return ` (${n === "½" ? "" : "for the half, "}beat 1, use about ${half})`;
+/** Part of an egg can be measured, so this says how. */
+function partEgg(n: string, noun: string): string {
+  const part = n.slice(-1);
+  const use = PARTS[noun.toLowerCase()]?.[part];
+  return use ? ` (${n === part ? "" : `for the ${PART_NAMES[part]}, `}beat 1, use about ${use})` : "";
 }
 
 /** Scales the amounts in one ingredient, leaving sizes ("28-ounce can"), percentages and notes alone. */
@@ -101,7 +109,10 @@ export function scaleIngredient(line: string, by: number): string {
   return start.replace(AMOUNT, (all, a, joiner, b, gap, unit, at: number) => {
     const before = start.slice(0, at);
     const after = start.slice(at + all.length);
-    const leading = first && /^\W*(?:(?:about|approx\.?|approximately|roughly|heaping|scant|generous|juice of|zest of|juice and zest of|zest and juice of)\s+)?$/i.test(before);
+    // "Apples 2, peeled" and "Pastry 1 thawed sheet" have the count after the name.
+    const trailing = first && !unit && /^\s*\p{L}[^\d,;]*\s$/u.test(before) && !/\b(?:into|in|for|size|type|no\.?|number|serves|makes)\s$/i.test(before)
+      && /^\s*(?:,|$)|^\s*(?:(?:thawed|frozen|small|medium|large|whole)\s+)?(?:sheets?|eggs?|cloves?|pieces?)\b/i.test(after);
+    const leading = trailing || first && /^\W*(?:(?:about|approx\.?|approximately|roughly|heaping|scant|generous|juice of|zest of|juice and zest of|zest and juice of)\s+)?$/i.test(before);
     if (/[\d.$#]$|\d\s*[/⁄]$/.test(before) || /^\s*[%°"”]/.test(after)) return all; // $1.20, 20%, 400°F
     if (sizes.some(([from, to]) => at >= from && at < to)) return all;
     // "6-ounce", "1-inch" and "7-grain" describe the thing. "9x13" is a pan.
@@ -124,12 +135,14 @@ export function scaleIngredient(line: string, by: number): string {
     const high = b ? parse(b) * by : low;
     return show(low, metric) + (b ? joiner + show(high, metric) : "") + gap + (unit ? plural(unit, high) : "");
   }).replace(/(^|\+ )(\d+|[^\w\s]|\d+ [^\w\s])( (?:extra[- ])?(?:large |medium |small )?)(egg yolk|egg white|egg|garlic clove|carrot|onion|lemon|lime)s?\b(?! (?:yolk|white|juice|zest|powder|wash|noodle|roll|substitute))/gi,
-    (_, lead, n, size, noun) => lead + n + size + noun + (parse(n) > 1 ? "s" : "") + halfEgg(n, noun));
+    (_, lead, n, size, noun) => lead + n + size + noun + (parse(n) > 1 ? "s" : "") + partEgg(n, noun)).replace(/^a pinch (?=\p{L})(?!of\b)/u, "a pinch of ");
 }
 
 /** "Makes 16" is 8 at half size. What's in brackets, such as "(1 cup each)", stays. */
+const wholeDozens = (text: string) => // "¾ dozen cookies" is 9 cookies
+  text.replace(new RegExp(`(${NUMBER})\\s+dozen\\b`, "iu"), (all, n) => (Number.isInteger(parse(n)) ? all : String(Math.round(parse(n) * 12))));
 export const scaleServings = (text: string, by: number) => by === 1 ? text
-  : text.replace(new RegExp(`\\([^()]*\\)|${NUMBER}(?!\\s*(?:[-\\s]?inch|x\\s*\\d|"|cm|%))(?<!x\\s*\\d+)`, "giu"), (m) => (m[0] === "(" ? m : show(parse(m) * by))).replace(/^1 servings\b/, "1 serving");
+  : text.replace(new RegExp(`\\([^()]*\\)|${NUMBER}(?!\\s*(?:[-\\s]?inch|x\\s*\\d|"|cm|%))(?<!x\\s*\\d+)`, "giu"), (m) => (m[0] === "(" ? m : show(parse(m) * by))).replace(/^1 servings\b/, "1 serving").replace(/^.*dozen.*$/i, wholeDozens);
 
 export function scaleRecipe<T extends Recipe>(r: T, size: string): T {
   const by = Object.hasOwn(SIZES, size) ? SIZES[size].by : 1;

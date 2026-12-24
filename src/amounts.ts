@@ -205,7 +205,7 @@ function tell(amount: string, by: number): string {
   }
   return tidyDecimals(scaleIngredient(amount, by)).replace(/\beach\s+/i, "").replace(/^1\s+(?=\(?\d[^()]*\)?\s*(?:can|jar|bag|package|bottle|box|packet)\b)/i, "")
     .replace(new RegExp(`^(${NUMBER}) (clove|sprig|stalk|slice|head|sheet)$`, "iu"), (all, n) => (parse(n) > 1 ? `${all}s` : all))
-    .replace(new RegExp(`^(${NUMBER}) (?=\\(?\\d)(.*\\b(?:can|jar|bag|package|bottle|packet))$`, "iu"), "$1 × $2s").trim();
+    .replace(new RegExp(`^(${NUMBER}) (?=\\(?\\d)(.*\\b(?:can|jar|bag|package|bottle|packet))$`, "iu"), (_, n, rest) => (parse(n) > 1 ? `${n} × ${rest}s` : `${n} of a${/^\(?(?:8|11|18)/.test(rest) ? "n" : ""} ${rest}`)).trim();
 }
 
 /** Adds the amounts, at the size and in the units being shown. Do this before swapping ingredients. */
@@ -218,7 +218,7 @@ export function withAmounts(r: Recipe, size = "", units = ""): Step[] {
   if (by !== 1) for (const w of written) {
     // Blue Apron's "(or 2 tablespoons for 4 servings)" has said it.
     if (by > 1 && /^\s*\([^()]*servings/.test(r.steps[w.step].text.slice(w.at))) continue;
-    added.push({ ...w, amount: `${by < 1 ? "halved" : "doubled"}: ${tell(w.amount, by)}` });
+    added.push({ ...w, amount: `${SIZES[size].word}: ${tell(w.amount, by)}` });
   }
   mentions.forEach((m, i) => {
     const { item } = m;

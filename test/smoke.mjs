@@ -410,6 +410,7 @@ assert.ok(saved$.versions.some((v) => `/r/${v.recipe_id}` === path && v.data.ing
 const read = async (q) => JSON.parse((await (await go(path + q)).text()).match(/ld\+json">([^<]*)</)[1]);
 const [whole, half, odd] = [await read(""), await read("?size=half"), await read("?size=constructor")];
 assert.match(half.name, /\(½×\)$/);
+assert.match((await read("?size=quarter")).name, /\(¼×\)$/);
 assert.notDeepEqual(half.recipeIngredient, whole.recipeIngredient);
 assert.deepEqual(half.recipeInstructions, whole.recipeInstructions);
 assert.deepEqual(odd, whole);
