@@ -9,7 +9,12 @@ import { chooseUnits } from "./units.ts";
 
 // Marks an added amount, between characters no recipe has, so that the page can make it stand out.
 const [OPEN, CLOSE] = ["\u0004", "\u0005"];
-export const plainAmounts = (text: string) => text.replace(/[\u0004\u0005]/g, "");
+// And around an ingredient's name. A swap can take one of a pair with it, so a lone one is ignored.
+const [NAME, NAMED] = ["\u0006", "\u0007"];
+export const plainAmounts = (text: string) => text.replace(/[\u0004-\u0007]/g, "");
+/** The text in pieces, for making the ingredients bold. What's in them can still have other marks. */
+export const namePieces = (text: string) =>
+  text.split(/(\u0006[^\u0006\u0007]*\u0007)/).map((s) => (/^\u0006.*\u0007$/s.test(s) ? { name: s.slice(1, -1) } : s.replace(/[\u0006\u0007]/g, ""))).filter(Boolean);
 /** The text in pieces, for styling the amounts. */
 export const amountPieces = (text: string) =>
   text.split(/(\u0004[^\u0005]*\u0005)/).filter(Boolean).map((s) => (s[0] === OPEN ? { amount: s.slice(1, -1) } : s));
@@ -95,11 +100,12 @@ function fit(said: string[], item: Item): number {
 
 /** An amount the recipe gives itself, to be shown at another size. */
 type Written = { step: number; at: number; amount: string; inside: boolean };
+type Name = { step: number; from: number; to: number };
 type Mention = { step: number; from: number; to: number; item: Item; prep: boolean; how: "all" | "some" | "part" | "rest" | "given"; part: number; given: string };
 
 const PART = /^(\s+)(florets?|pieces?|leaves|wedges|slices|strips|halves|rounds|cubes|breasts?|thighs?|fillets?)\b/i;
 // The next word makes it something else: "butter mixture", "egg whites", "lemon juice".
-const COMPOUND = /^[\s-]+(?:mixture|stems?|stalks?|cores?|paste|sauce|patty|patties|batter|dough|broth|stock|water|filling|salad|soup|juice|zest|oil|milk|powder|skins?|seeds?|parmesan|shells?|cookies?|balls?|bread|crumbs?|whites?|yolks?|wash|noodles?|rub|glaze|syrup|marinade|dressing|topping|slurry|mash|crust|bags?|packets?|wrappers?)\b/i;
+const COMPOUND = /^[\s-]+(?:mixture|stems?|stalks?|cores?|paste|sauce|patty|patties|batter|dough|broth|stock|water|filling|salad|soup|juice|zest|oil|milk|powder|skins?|seeds?|parmesan|shells?|cookies?|balls?|bread|crumbs?|whites?|yolks?|wash|noodles?|rub|glaze|syrup|marinade|dressing|topping|slurry|mash|crust|bags?|packets?|wrappers?|mashers?|ricers?|peelers?|press|presses|cutters?)\b/i;
 const PREP = /^(?:meanwhile,?\s*|while [^,]*,\s*|first,?\s*|then\s*|next,?\s*)?(?:(?:carefully|roughly|thinly|finely|coarsely|medium|large|small|gently|thoroughly)\s+)*(?:halve|peel|slice|chop|dice|mince|grate|quarter|cut|wash|drain|rinse|pick|remove|core|seed|deseed|trim|zest|juice|crush|shred|soften|thaw|separate|gather|soak)\b/i;
 const COOKED = /\b(?:cooked|roasted|toasted|finished|baked|mashed|rested|grilled|fried|refried|beaten|warmed|glazed|marinated|reserved|chilled|cooled)\s+$/i;
 // Another way to do what's just been said, serving, and putting something on top: the food's already in use.
@@ -114,9 +120,10 @@ const GIVEN = new RegExp(`(?<![\\d/.])(${ONE})\\s*(?:(?:heaping|scant|level|larg
 const NOT_BETWEEN = /\b(?:minutes?|hours?|seconds?|degrees?|inch(?:es)?|over|into|in|to|with|on|onto|then|until|add|stir|and|pans?|servings?|for|at|times?)\b/i;
 
 /** Everything the steps say about the ingredients, in order. */
-function findMentions(steps: Step[], items: Item[]): { mentions: Mention[]; written: Written[] } {
+function findMentions(steps: Step[], items: Item[]): { mentions: Mention[]; written: Written[]; names: Name[] } {
   const found: Mention[] = [];
   const written: Written[] = [];
+  const names: Name[] = [];
   steps.forEach(({ text }, step) => {
     const said = [...text.matchAll(/[\p{L}\p{M}'’]+|&/gu)].map((m) => ({ from: m.index, to: m.index + m[0].length, word: m[0] === "&" ? "and" : word(m[0]) }));
     for (let i = 0; i < said.length; i++) {
@@ -147,6 +154,7 @@ function findMentions(steps: Step[], items: Item[]): { mentions: Mention[]; writ
       if (COMPOUND.test(rest) || /^\s*:/.test(rest)) continue;
       const part = PART.exec(rest);
       if (part) to += part[0].length;
+      names.push({ step, from, to });
       if (/\b(?:grease|dust|flour (?:the|a|an|your)|sprinkle the (?:pan|counter|surface))\b[^,]*$/i.test(sentence) || /\b(?:until|once|when|if|so that|unless|after)\b[^,]*$/i.test(sentence)) continue;
 
       const given = GIVEN.exec(sentence);
@@ -170,7 +178,7 @@ function findMentions(steps: Step[], items: Item[]): { mentions: Mention[]; writ
       else found.push({ ...mention, how: "all" });
     }
   });
-  return { mentions: found, written };
+  return { mentions: found, written, names };
 }
 
 const TEASPOONS: Record<string, number> = { cup: 48, tablespoon: 3, tbsp: 3, teaspoon: 1, tsp: 1 };
@@ -204,7 +212,7 @@ function tell(amount: string, by: number): string {
 export function withAmounts(r: Recipe, size = "", units = ""): Step[] {
   const by = Object.hasOwn(SIZES, size) ? SIZES[size].by : 1;
   const items = r.ingredients.map((i) => readIngredient(i, units)).filter((i) => i !== null);
-  const { mentions, written } = findMentions(r.steps, items);
+  const { mentions, written, names } = findMentions(r.steps, items);
   const added: { step: number; at: number; amount: string; inside?: boolean }[] = [];
   // Next to amounts that follow the size, the recipe's own would mislead if they didn't.
   if (by !== 1) for (const w of written) {
@@ -253,13 +261,18 @@ export function withAmounts(r: Recipe, size = "", units = ""): Step[] {
     item.done = true;
   });
   return r.steps.map((s, n) => {
+    // From the end, so that places further back stay right. An amount goes in before the name in front of it is marked.
     let text = s.text;
+    const mine = names.filter((m) => m.step === n);
+    const markName = ({ from, to }: Name) => { text = text.slice(0, from) + NAME + text.slice(from, to) + NAMED + text.slice(to); };
     for (const { at, amount, inside } of added.filter((a) => a.step === n).sort((a, b) => b.at - a.at)) {
+      while (mine.length && mine.at(-1)!.to > at) markName(mine.pop()!);
       // "feta (crumbling before adding)" has brackets already.
       const open = /^\s*\((?!s\))/.exec(text.slice(at));
       if (inside) text = `${text.slice(0, at)}, ${OPEN}${amount}${CLOSE}${text.slice(at)}`;
       else text = open ? `${text.slice(0, at)} (${OPEN}${amount}${CLOSE}, ${text.slice(at + open[0].length)}` : `${text.slice(0, at)} (${OPEN}${amount}${CLOSE})${text.slice(at)}`;
     }
+    while (mine.length) markName(mine.pop()!);
     return text === s.text ? s : { ...s, text };
   });
 }

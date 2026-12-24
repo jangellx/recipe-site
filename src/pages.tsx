@@ -1,5 +1,5 @@
 import { isUpload } from "./uploads.ts";
-import { amountPieces, plainAmounts, withAmounts } from "./amounts.ts";
+import { amountPieces, namePieces, plainAmounts, withAmounts } from "./amounts.ts";
 import type { Child } from "hono/jsx";
 import { raw } from "hono/html";
 import { bookmark } from "./bookmark";
@@ -241,8 +241,12 @@ const changeText = (s: Swap) => `${s.replacement[0].toUpperCase()}${s.replacemen
 export type Version = { id: string; replaced_at: number | null };
 
 /** What Blue Apron replaced is crossed out, with the new one after it. Added amounts stand out. */
-const Changed = ({ text }: { text: string }) => (
+const Swapped = ({ text }: { text: string }) => (
   <>{pieces(text).map((p) => (typeof p === "string" ? amountPieces(p).map((a) => (typeof a === "string" ? a : <b class="amount">{a.amount}</b>)) : <><del>{p.original}</del> <ins>{p.now}</ins></>))}</>
+);
+/** The same, with a step's ingredients in bold. */
+const Changed = ({ text }: { text: string }) => (
+  <>{namePieces(text).map((p) => (typeof p === "string" ? <Swapped text={p} /> : <b class="ingredient"><Swapped text={p.name} /></b>))}</>
 );
 
 /** `usual` is the variant the recipe is saved as: the one you ordered. */
@@ -344,7 +348,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
                 </nav>
               )}
             </div>
-            {size && <p class="tip">These amounts, the ones in bold in the steps, and the servings are {size === "half" ? "halved" : "doubled"}. Anything else in the steps, such as water, pan sizes and cooking times, is for the original recipe.</p>}
+            {size && <p class="tip">These amounts, the ones in brackets in the steps, and the servings are {size === "half" ? "halved" : "doubled"}. Anything else in the steps, such as water, pan sizes and cooking times, is for the original recipe.</p>}
             <ul class="ingredients">{r.ingredients.map((i) => <li><Changed text={i} /></li>)}</ul>
           </section>
           <section>

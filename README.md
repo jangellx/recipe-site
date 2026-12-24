@@ -71,7 +71,7 @@ Where a line gives both volume and weight, only one shows (`?units=weight`, `src
 
 ## Amounts in the steps
 
-"Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.
+"Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. The page also has each ingredient in bold; HomeView gets plain text, as its recipe data has no way to say bold. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.
 
 ## Your own photos
 

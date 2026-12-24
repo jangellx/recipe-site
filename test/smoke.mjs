@@ -348,7 +348,7 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   const photos = async () => [...new Set((await show()).match(/\/photo\/[0-9a-f]{32}/g) ?? [])];
   const [main] = await photos();
   assert.ok((await show()).includes(`"image":"${base}${main}"`), "HomeView gets the whole address");
-  assert.match(await show(), /Boil the rice \(<b class="amount">2 cups<\/b>\)/);
+  assert.match(await show(), /Boil the <b class="ingredient">rice<\/b> \(<b class="amount">2 cups<\/b>\)/);
   assert.match(await show(), /"text":"Boil the rice \(2 cups\)\."/);
   const got = await go(main);
   assert.equal(got.headers.get("content-type"), "image/jpeg");

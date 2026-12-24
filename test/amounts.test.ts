@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { amountPieces, plainAmounts, withAmounts } from "../src/amounts.ts";
+import { amountPieces, namePieces, plainAmounts, withAmounts } from "../src/amounts.ts";
+import { applySwaps } from "../src/swaps.ts";
 import type { Recipe } from "../src/recipe.ts";
 
 const say = (ingredients: string[], steps: string[], size = "", units = "") =>
@@ -12,8 +13,8 @@ test("says how much of each ingredient", () => {
     "Beat sugar (2 cups) and softened butter (1 ½ cups), then the eggs (4).");
   assert.equal(one(["Butter 1 tablespoon", "Apples 2, peeled"], "Melt butter and add the apples."), "Melt butter (1 tablespoon) and add the apples (2).");
   assert.equal(one(["1 ½ oz Feta Cheese"], "Add the feta (crumbling it first)."), "Add the feta (1 ½ oz, crumbling it first).");
-  assert.deepEqual(amountPieces(withAmounts({ ingredients: ["1 cup rice"], steps: [{ title: "", text: "Add rice." }] } as unknown as Recipe)[0].text),
-    ["Add rice", " (", { amount: "1 cup" }, ")."].reduce<unknown[]>((all, p) => (typeof p === "string" && typeof all.at(-1) === "string" ? [...all.slice(0, -1), all.at(-1) + p] : [...all, p]), []));
+  const marked = withAmounts({ ingredients: ["1 cup rice"], steps: [{ title: "", text: "Add rice." }] } as unknown as Recipe)[0].text;
+  assert.deepEqual(namePieces(marked).flatMap((p) => (typeof p === "string" ? amountPieces(p) : p)), ["Add ", { name: "rice" }, " (", { amount: "1 cup" }, ")."]);
 });
 
 test("says it once, where it's used", () => {
@@ -36,6 +37,7 @@ test("says nothing when it isn't clear", () => {
     [["1 cup butter"], "Stir into the butter mixture."],
     [["2 pork chops"], "Roughly chop 1 clove."],
     [["1 lemon"], "Add the lemon juice."],
+    [["2 potatoes"], "Mash with a potato masher."],
     [["1 cup cream"], "Cream together until smooth."],
     [["salt"], "Add salt."],
     [["1 cup flour"], "Dust the counter with flour."],
@@ -47,4 +49,17 @@ test("follows the size and units", () => {
   assert.equal(one(["1 cup flour"], "Add flour (1 cup).", "half"), "Add flour (1 cup, halved: ½ cup).");
   assert.equal(one(["1 each 15-oz can beans"], "Add the beans.", "double"), "Add the beans (2 × 15-oz cans).");
   assert.equal(one(["2 tbsp cream"], "Add 1 tablespoon of the cream (or 2 tablespoons for 4 servings).", "double"), "Add 1 tablespoon of the cream (or 2 tablespoons for 4 servings).");
+});
+
+test("marks every ingredient, and swaps still find theirs", () => {
+  const names = (ingredients: string[], text: string, original = "") => {
+    const r = { ingredients, steps: [{ title: "", text }] } as unknown as Recipe;
+    const steps = withAmounts(r);
+    const swapped = original ? applySwaps({ ...r, steps }, [{ original, replacement: "yogurt", note: "" }]).steps : steps;
+    return namePieces(swapped[0].text).flatMap((p) => (typeof p === "string" ? [] : p.name));
+  };
+  assert.deepEqual(names(["1 cup white sugar", "1 cup brown sugar", "2 chicken thighs"], "Add sugar to the butter mixture. Turn the cooked chicken thighs until the chicken is done."), ["sugar", "chicken thighs", "chicken"]);
+  assert.deepEqual(names(["1 cup sour cream"], "Add the sour cream.", "sour cream"), ["\u0001sour cream\u0002yogurt\u0003"]);
+  // A swap that names more than the step's ingredient does.
+  assert.deepEqual(names(["1 cup sour cream"], "Add the thick sour cream.", "thick sour cream"), []);
 });

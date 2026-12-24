@@ -58,10 +58,11 @@ export const activeSwaps = (swaps: Swap[], dates: string[], today: string) =>
 // A replaced piece of text is marked as original|replacement, between characters no recipe has.
 const [OPEN, MIDDLE, CLOSE] = ["\u0001", "\u0002", "\u0003"];
 const MARKED = /\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003/g;
-const mark = (original: string, replacement: string) => OPEN + original + MIDDLE + replacement + CLOSE;
+// src/amounts.ts has marked the ingredients by now, and a name can start or end inside this one.
+const mark = (original: string, replacement: string) => OPEN + original.replace(/[\u0006\u0007]/g, "") + MIDDLE + replacement + CLOSE;
 
 const capitals = (s: string) => s.replace(/(^|\s)(\p{L})/gu, (_, gap, c) => gap + c.toUpperCase());
-const named = (s: string) => new RegExp(`(?<![\\p{L}])${s.replace(/s$/i, "").split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}(?:e?s)?(?![\\p{L}])`, "giu");
+const named = (s: string) => new RegExp(`(?<![\\p{L}])${s.replace(/s$/i, "").split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s\u0006\u0007]+")}(?:e?s)?(?![\\p{L}])`, "giu");
 const like = (found: string, replacement: string) => (/^\p{Lu}/u.test(found) ? (/\s\p{Lu}/u.test(found) || !/\s/.test(found) ? capitals(replacement) : replacement[0].toUpperCase() + replacement.slice(1)) : replacement);
 
 /** Marks what's replaced in the ingredients and steps. Do this last: the marks would confuse scaling. */
