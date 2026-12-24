@@ -1,5 +1,6 @@
 // Reads a recipe out of pasted text: what an LLM writes (Markdown or plain), or copied notes.
 // It's a best guess that opens in the edit form, so anything it isn't sure of is kept, not dropped.
+import { caloriesIn } from "./nutrition.ts";
 import { cleanSourceUrl, guessType, importRecipe, ldJsonFromHtml, tidyIngredient, type Recipe, type Step } from "./recipe.ts";
 
 type Section = "intro" | "ingredients" | "steps" | "notes";
@@ -149,6 +150,7 @@ export function recipeFromText(input: string): Recipe {
   if (title) r.steps.push({ title: "", text: title });
 
   r.description = [intro.join(" "), notes.length ? `Notes:\n${notes.join("\n")}` : ""].filter(Boolean).join("\n\n");
+  r.nutrition = caloriesIn(text);
   r.type ||= guessType("", r.title);
   return r;
 }

@@ -1,11 +1,11 @@
 // Keeps the recipes from Blue Apron deliveries in step with what's on order.
-import { withoutPhotos } from "./photos.ts";
+import { withoutExtras } from "./photos.ts";
 import type { Offered } from "./variants.ts";
 
 const WEEK = 7 * 86400;
 
 /** SQL for a copy of a recipe's own fields, for the versions table. */
-export const VERSION = `json_object(${["title", "description", "image", "source_url", "type", "servings", "prep_minutes", "cook_minutes", "total_minutes"].map((f) => `'${f}', ${f}`).join(", ")}, 'ingredients', json(ingredients), 'steps', json(steps))`;
+export const VERSION = `json_object(${["title", "description", "image", "source_url", "type", "servings", "prep_minutes", "cook_minutes", "total_minutes"].map((f) => `'${f}', ${f}`).join(", ")}, 'ingredients', json(ingredients), 'steps', json(steps), 'nutrition', json(nutrition))`;
 
 /** A delivery as the bookmark read it. `items` has every recipe address in it, even ones that couldn't be read. */
 export type Delivery = { cycle: string; date: string; items: string[] };
@@ -16,7 +16,7 @@ export type Order = { deliveries: Delivery[]; all: boolean; until: string };
 export type SavedRow = {
   id: string; title: string; image: string; source_url: string; created_at: number; add_count: number;
   favorite: number; from_order: number; cycle: string | null; date: string | null;
-  ingredients: string; steps: string; variants: string; variant: string;
+  ingredients: string; steps: string; variants: string; variant: string; nutrition: string;
 };
 /** A saved recipe whose variants, or which one is on order, aren't what's saved. */
 export type VariantChange = { id: string; recipe: Offered; switches: boolean; edited: boolean };
@@ -34,7 +34,7 @@ export function readOrder(sent: any, clean: (url: string) => string): Order | nu
 }
 
 export const loadSaved = (db: D1Database) => db.prepare(
-  `SELECT r.id, title, image, source_url, created_at, add_count, favorite, from_order, cycle, date, ingredients, steps, variants, variant
+  `SELECT r.id, title, image, source_url, created_at, add_count, favorite, from_order, cycle, date, ingredients, steps, variants, variant, nutrition
    FROM recipes r LEFT JOIN deliveries d ON d.recipe_id = r.id WHERE source_url <> ''`,
 ).all<SavedRow>().then((r) => r.results);
 
@@ -65,10 +65,10 @@ export function findGone(order: Order, saved: SavedRow[], today: string): Gone[]
 export function findVariantChanges(recipes: Offered[], saved: SavedRow[]): VariantChange[] {
   return recipes.flatMap((recipe) => {
     const row = recipe.variants.length && saved.find((r) => r.source_url === recipe.source_url);
-    if (!row || (withoutPhotos(JSON.parse(row.variants)) === withoutPhotos(recipe.variants) && row.variant === recipe.variant)) return [];
+    if (!row || (withoutExtras(JSON.parse(row.variants)) === withoutExtras(recipe.variants) && row.variant === recipe.variant)) return [];
     // Recipes saved before variants were read are the first one, which is what Blue Apron's page shows.
     const old = recipe.variants.find((v) => v.id === row.variant) ?? (row.variant ? undefined : recipe.variants[0]);
-    const edited = !old || row.ingredients !== JSON.stringify(old.ingredients) || withoutPhotos(JSON.parse(row.steps)) !== withoutPhotos(old.steps);
+    const edited = !old || row.ingredients !== JSON.stringify(old.ingredients) || withoutExtras(JSON.parse(row.steps)) !== withoutExtras(old.steps);
     return [{ id: row.id, recipe, switches: old?.id !== recipe.variant, edited }];
   });
 }
@@ -93,7 +93,7 @@ export async function saveOrder(
     if (!id) {
       id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
       ids.set(recipe.source_url, id);
-      inserts.push({ ...recipe, id, ingredients: JSON.stringify(recipe.ingredients), steps: JSON.stringify(recipe.steps), variants: JSON.stringify(recipe.variants) });
+      inserts.push({ ...recipe, id, ingredients: JSON.stringify(recipe.ingredients), steps: JSON.stringify(recipe.steps), variants: JSON.stringify(recipe.variants), nutrition: JSON.stringify(recipe.nutrition ?? {}) });
     } else if (linked.has(`${cycle}|${id}`)) continue;
     else {
       moved++;
@@ -104,10 +104,10 @@ export async function saveOrder(
     linked.add(`${cycle}|${id}`);
     links.push({ cycle, id, date: dates.get(cycle) });
   }
-  const fields = ["title", "description", "image", "source_url", "type", "servings", "prep_minutes", "cook_minutes", "total_minutes", "ingredients", "steps", "variants", "variant"];
+  const fields = ["title", "description", "image", "source_url", "type", "servings", "prep_minutes", "cook_minutes", "total_minutes", "ingredients", "steps", "variants", "variant", "nutrition"];
   const drops = JSON.stringify(dropped.map((g) => ({ cycle: g.row.cycle, id: g.row.id })));
   const switched = changes.map(({ id, recipe: r, switches, edited }) => ({
-    id, switches: switches ? 1 : 0, keep: switches && edited ? 1 : 0, variant: r.variant, variants: JSON.stringify(r.variants), ingredients: JSON.stringify(r.ingredients), steps: JSON.stringify(r.steps),
+    id, switches: switches ? 1 : 0, keep: switches && edited ? 1 : 0, variant: r.variant, variants: JSON.stringify(r.variants), ingredients: JSON.stringify(r.ingredients), steps: JSON.stringify(r.steps), nutrition: JSON.stringify(r.nutrition ?? {}),
   }));
   const results = await db.batch([
     // Your own edits to a recipe that changes are kept as an earlier version.
@@ -115,7 +115,8 @@ export async function saveOrder(
       SELECT id, ?2, ${VERSION} FROM recipes WHERE id IN (SELECT value->>'id' FROM json_each(?1) WHERE value->>'keep' = 1)`).bind(JSON.stringify(switched), now),
     db.prepare(`UPDATE recipes SET variants = c.value->>'variants', variant = c.value->>'variant',
         ingredients = CASE WHEN c.value->>'switches' = 1 THEN c.value->>'ingredients' ELSE ingredients END,
-        steps = CASE WHEN c.value->>'switches' = 1 THEN c.value->>'steps' ELSE steps END
+        steps = CASE WHEN c.value->>'switches' = 1 THEN c.value->>'steps' ELSE steps END,
+        nutrition = CASE WHEN c.value->>'switches' = 1 THEN c.value->>'nutrition' ELSE nutrition END
       FROM json_each(?1) AS c WHERE recipes.id = c.value->>'id'`).bind(JSON.stringify(switched)),
     db.prepare(`INSERT INTO recipes (id, created_at, from_order, ${fields.join(", ")})
       SELECT value->>'id', ?2, 1, ${fields.map((f) => `value->>'${f}'`).join(", ")} FROM json_each(?1)`).bind(JSON.stringify(inserts), now),

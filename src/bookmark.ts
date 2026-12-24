@@ -21,6 +21,11 @@ const go = async data => {
   for (const byte of new Uint8Array(await new Response(zip).arrayBuffer())) text += String.fromCharCode(byte);
   leave('ORIGIN/add#z' + btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''));
 };
+const factsOf = v => {
+  const facts = { calories: v.calories_per_serving, protein: v.grams_of_protein_per_serving, dietary_fiber: v.grams_of_fiber_per_serving };
+  for (const n of (v.nutrition_panel && v.nutrition_panel.nutrients) || []) facts[n.key] = (n.prepared || n.packaged || {}).amount_text || facts[n.key];
+  return facts;
+};
 const variantsIn = doc => {
   try {
     let all = '';
@@ -30,7 +35,7 @@ const variantsIn = doc => {
       if (typeof part === 'string') all += part;
     }
     const at = all.indexOf('"customization_display_name"');
-    if (at < 0) return [];
+    if (at < 0) return {};
     const start = all.lastIndexOf('"items":[', at) + 8;
     let end = start, depth = 0, quoted = false;
     for (; end < all.length; end++) {
@@ -47,17 +52,19 @@ const variantsIn = doc => {
       const size = parseInt(row[1], 16), from = row.index + row[0].length;
       return new TextDecoder().decode(new TextEncoder().encode(all.slice(from, from + size)).slice(0, size));
     };
-    return JSON.parse(all.slice(start, end + 1)).filter(v => v.customization_display_name).map(v => ({
-      id: v.id, core: v.is_core, name: v.customization_display_name,
+    const items = JSON.parse(all.slice(start, end + 1));
+    const core = items.find(v => v.is_core) || items[0];
+    return { nutrition: core && factsOf(core), variants: items.filter(v => v.customization_display_name).map(v => ({
+      id: v.id, core: v.is_core, name: v.customization_display_name, nutrition: factsOf(v),
       ingredients: v.ingredients.map(i => i.quantity_unicode_str + ' ' + i.name),
       steps: v.preparation_steps.map(s => ({ name: s.title, text: full(s.instruction), image: (s.image && s.image.image_url) || undefined })),
-    }));
-  } catch { return []; }
+    })) };
+  } catch { return {}; }
 };
 const read = (doc, url) => {
   const blocks = [...doc.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent).filter(t => /Recipe"/.test(t));
   const m = doc.body.textContent.match(/measurements are for (\d+)/i);
-  return blocks.length ? { url, blocks, servings: m ? m[1] : '', variants: variantsIn(doc) } : null;
+  return blocks.length ? { url, blocks, servings: m ? m[1] : '', variants: [], ...variantsIn(doc) } : null;
 };
 const get = async url => {
   try {

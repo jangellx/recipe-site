@@ -317,18 +317,44 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.doesNotMatch(await show(), /class="step"/);
   const pic = "https://example.com/step.jpg";
   const offer = await (await go("/add/preview", { form: { page: at(pic) } })).text();
-  assert.match(offer, /You already have Photo[^]*Add step photos/);
+  assert.match(offer, /You already have Photo[^]*Add what’s missing/);
   assert.doesNotMatch(offer, /Update from the website/);
   assert.equal((await go("/add/page", { form: { page: at(pic), pick: "0-0", photos: "1" } })).headers.get("location"), `${to}?from=photos`);
   const shown = await show();
   assert.equal(shown.match(new RegExp(pic, "g")).length, 2, "on the page and for HomeView");
   assert.doesNotMatch(shown, /Version 1 of|\(2 times\)/);
-  assert.doesNotMatch(await (await go("/add/preview", { form: { page: at(pic) } })).text(), /Add step photos/);
+  assert.doesNotMatch(await (await go("/add/preview", { form: { page: at(pic) } })).text(), /Add what’s missing/);
   const edit = { title: `Photo ${tag}`, type: "Main", ingredients: "2 eggs", source_url: `https://example.com/photo-${tag}` };
   await go(`${to}/edit`, { form: { ...edit, steps: "Serve.\n" + words.replace("gently", "slowly") } });
   assert.match(await show(), /slowly[^]*"image":"https:\/\/example\.com\/step\.jpg"/);
   await go(`${to}/edit`, { form: { ...edit, steps: "Order a pizza." } });
   assert.doesNotMatch(await show(), /step\.jpg/);
+  await go(`${to}/delete`, { form: { a: "1" } });
+}
+
+// Calories: read with the recipe, filled in for one saved without them, shown in lists, and yours to change.
+{
+  const source = `https://example.com/calories-${tag}`;
+  const at = (nutrition) => JSON.stringify({ url: source, blocks: [JSON.stringify({ "@type": "Recipe", name: `Calories ${tag}`, recipeIngredient: ["2 eggs"], recipeInstructions: "Fry the eggs.", nutrition })] });
+  const facts = { calories: "512 kcal", proteinContent: "31 g" };
+  const to = (await go("/add/page", { form: { page: at(), pick: "0-0" } })).headers.get("location").split("?")[0];
+  const show = async () => (await go(to + "?from=saved")).text();
+  const list = async () => (await go(`/?q=${encodeURIComponent(`Calories ${tag}`)}`)).text();
+  assert.doesNotMatch(await list(), /\d cal</);
+  assert.match(await (await go("/add/preview", { form: { page: at(facts) } })).text(), /Add what’s missing/);
+  await go("/add/page", { form: { page: at(facts), pick: "0-0", photos: "1" } });
+  assert.match(await list(), /512 cal</);
+  assert.match(await show(), /"proteinContent":"31 g"[^]*512 calories per serving[^]*data-lose-it="Calories/);
+  const edit = { title: `Calories ${tag}`, type: "Main", ingredients: "2 eggs", steps: "Fry the eggs.", source_url: source, calories: "600" };
+  assert.equal((await go(`${to}/edit`, { form: { ...edit, loseit: "javascript:alert(1)" } })).status, 400);
+  await go(`${to}/edit`, { form: { ...edit, loseit: "Look: https://example.com/food" } });
+  await go("/add/page", { form: { page: at(facts), pick: "0-0", photos: "1" } });
+  assert.match(await show(), /31 g[^]*600 calories per serving[^]*href="https:\/\/example\.com\/food"[^>]*>Open in Lose It!/);
+  // A new version doesn't claim the old one's figures, and the old one keeps them.
+  await go(`${to}/edit`, { form: { ...edit, calories: "", keep: "1", loseit: "" } });
+  const now = await show();
+  assert.doesNotMatch(now, /calories per serving|proteinContent/);
+  assert.match(await (await go(`${to}?version=${now.match(/version=(\d+)/)[1]}`)).text(), /600 calories per serving/);
   await go(`${to}/delete`, { form: { a: "1" } });
 }
 

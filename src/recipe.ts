@@ -2,6 +2,8 @@
 // schema.org JSON-LD that Safari on HomeView builds its cooking view from:
 // https://webkit.org/blog/18608/safari-on-apple-homeview/
 
+import { readNutrition, toSchema, type Nutrition } from "./nutrition.ts";
+
 export const TYPES = ["Main", "Side", "Soup & Salad", "Breakfast", "Appetizer", "Bread", "Dessert", "Drink", "Sauce", "Other"] as const;
 
 export type Step = { title: string; text: string; image?: string };
@@ -17,6 +19,8 @@ export type Recipe = {
   total_minutes: number | null;
   ingredients: string[];
   steps: Step[];
+  /** In one serving. */
+  nutrition?: Nutrition;
 };
 
 // ---------- Text ----------
@@ -227,6 +231,7 @@ export function importRecipe(blocks: string[], pageUrl: string, servings = ""): 
       total_minutes: parseDuration(r.totalTime),
       ingredients,
       steps,
+      nutrition: readNutrition(r.nutrition),
     };
     // Sites that change pages without reloading can leave the last recipe's data behind,
     // so one that names this page's address wins.
@@ -286,6 +291,7 @@ export function toJsonLd(r: Recipe): string {
     totalTime: iso(r.total_minutes),
     isBasedOn: r.source_url || undefined,
     recipeIngredient: r.ingredients,
+    nutrition: toSchema(r.nutrition),
     recipeInstructions: toSlides(r.steps).map((s) => ({ "@type": "HowToStep", name: s.title || undefined, text: s.text, image: s.image })),
   };
   // "<" is escaped so that recipe text can't close the script tag.

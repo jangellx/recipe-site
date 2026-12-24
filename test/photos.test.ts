@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findPhotos, withPhotos } from "../src/photos.ts";
+import { findMissing, withPhotos } from "../src/photos.ts";
 import { importRecipe, readSteps, toJsonLd } from "../src/recipe.ts";
 import { withVariants } from "../src/variants.ts";
 
@@ -49,10 +49,10 @@ test("saved recipes gain photos and nothing else, once", () => {
   const pork = [{ name: "Cook the pork", text: "Sear the pork.", image: "https://x/8" }];
   const offered = withVariants(recipe, [{ id: "p", core: true, name: "Plain", ingredients: ["1 egg"], steps: bare.map((s) => ({ name: s.title, text: s.text })) }, { id: "q", name: "Pork", ingredients: ["1 pork"], steps: pork }], undefined);
   assert.deepEqual(offered.variants.map((v) => pics(v.steps)), [["1", "2", "3"], ["8"]], "an older bookmark's plain variant gets the page's photos");
-  const row = { id: "r", source_url: "https://x/a", variant: "q", steps: JSON.stringify([{ title: "", text: "Sear the pork.  " }]), variants: JSON.stringify(offered.variants.map((v) => ({ ...v, steps: v.steps.map(({ image, ...s }) => s) }))) };
-  const [found] = findPhotos([offered], [row]);
+  const row = { id: "r", source_url: "https://x/a", variant: "q", nutrition: "{}", steps: JSON.stringify([{ title: "", text: "Sear the pork.  " }]), variants: JSON.stringify(offered.variants.map((v) => ({ ...v, steps: v.steps.map(({ image, ...s }) => s) }))) };
+  const [found] = findMissing([offered], [row]);
   assert.deepEqual(JSON.parse(found.steps), [{ title: "", text: "Sear the pork.  ", image: "https://x/8" }], "photos are the saved variant's own");
   assert.deepEqual(JSON.parse(found.variants), offered.variants);
-  assert.deepEqual(findPhotos([offered], [{ ...row, ...found }]), []);
-  assert.deepEqual(findPhotos([offered], [{ ...row, source_url: "https://x/b" }]), []);
+  assert.deepEqual(findMissing([offered], [{ ...row, ...found }]), []);
+  assert.deepEqual(findMissing([offered], [{ ...row, source_url: "https://x/b" }]), []);
 });

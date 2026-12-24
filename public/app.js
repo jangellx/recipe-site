@@ -78,6 +78,19 @@ document.addEventListener("change", async (e) => {
   }
 });
 
+// Lose It! can be opened but not told what to look for, so the name is copied first. It's only on phones.
+document.addEventListener("click", async (e) => {
+  const link = e.target.closest("[data-lose-it]");
+  if (!link) return;
+  e.preventDefault();
+  try {
+    await navigator.clipboard.writeText(link.dataset.loseIt);
+  } catch {
+    prompt("Copy this name, then search for it in Lose It!", link.dataset.loseIt);
+  }
+  location.href = /iPhone|iPad|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 ? link.href : "https://www.loseit.com/";
+});
+
 // Hearts change in place. A recipe can be on the page more than once, so all of its hearts change.
 document.addEventListener("submit", async (e) => {
   if (!e.target.matches(".favorite")) return;

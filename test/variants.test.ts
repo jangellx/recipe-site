@@ -8,8 +8,8 @@ import { chooseVariant, withVariants } from "../src/variants.ts";
 const LONG = `<p>Sear it — ½ inch. ${"Turn. ".repeat(30)}</p>`;
 /** A Blue Apron page in miniature: its data arrives in pieces, with a long step kept apart. */
 const items = [
-  { id: "v-1", is_core: true, nested: { a: ["]"] }, customization_display_name: "with Chicken", ingredients: [{ name: "Chicken", quantity_unicode_str: "2 each" }], preparation_steps: [{ title: "Cook", instruction: "<p>Cook \"it\".</p>" }] },
-  { id: "v-2", is_core: false, customization_display_name: "with Pork", ingredients: [{ name: "Pork", quantity_unicode_str: "2 each" }], preparation_steps: [{ title: "Cook", instruction: "$1a", image: { image_url: "https://x/pork.jpg" } }] },
+  { id: "v-1", is_core: true, nested: { a: ["]"] }, customization_display_name: "with Chicken", calories_per_serving: 700, grams_of_protein_per_serving: 40, nutrition_panel: { nutrients: [{ key: "total_fat", packaged: { amount_text: "28g" } }] }, ingredients: [{ name: "Chicken", quantity_unicode_str: "2 each" }], preparation_steps: [{ title: "Cook", instruction: "<p>Cook \"it\".</p>" }] },
+  { id: "v-2", is_core: false, customization_display_name: "with Pork", calories_per_serving: 900, ingredients: [{ name: "Pork", quantity_unicode_str: "2 each" }], preparation_steps: [{ title: "Cook", instruction: "$1a", image: { image_url: "https://x/pork.jpg" } }] },
 ];
 const flight = `1a:T${new TextEncoder().encode(LONG).length.toString(16)},${LONG}1b:{"menu":{"items":${JSON.stringify(items)},"other":1}}`;
 const scripts = [flight.slice(0, 90), flight.slice(90, 400), flight.slice(400)].map((part) => ({ textContent: `self.__next_f.push(${JSON.stringify([1, part])})` }));
@@ -32,6 +32,8 @@ test("the bookmark reads every variant, with long steps put back", async () => {
     const [page] = (await sent(ok)).pages;
     assert.deepEqual(page.variants.map((v: any) => [v.id, v.core, v.name]), [["v-1", true, "with Chicken"], ["v-2", false, "with Pork"]]);
     assert.equal(page.variants[1].steps[0].text, LONG);
+    assert.deepEqual(page.nutrition, { calories: 700, protein: 40, total_fat: "28g" });
+    assert.equal(page.variants[1].nutrition.calories, 900);
     assert.deepEqual(page.variants.map((v: any) => v.steps[0].image), [undefined, "https://x/pork.jpg"]);
   }
 });

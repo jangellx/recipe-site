@@ -81,6 +81,12 @@ The edit form takes a photo for a recipe, and for each step once it's saved. The
 
 A step's photo comes from the recipe data's `HowToStep.image`, or from Blue Apron's own data for its variants, and loads from the site it's on. It goes into the JSON-LD too, though Apple doesn't say whether HomeView shows it. `src/photos.ts` matches photos to steps by their words, which keeps them through edits and adds them to recipes saved without any. Photos alone never count as a change to a recipe.
 
+## Nutrition
+
+`src/nutrition.ts` reads what's in one serving from the recipe data, or from Blue Apron's own data for each variant. Lists show the calories, and a recipe's page has the rest. It's for one serving, so half or double the recipe doesn't change it. The edit form can change the calories. Recipes saved without any get them when the bookmark next reads their page, and that never replaces what's there.
+
+Lose It! publishes no address that searches for a food, so the recipe's button copies its name and opens the app, to paste into its search. A recipe can have a link of its own to open instead (`src/loseit.ts`).
+
 ## Cooked
 
 Each time a recipe is cooked is a row in `cooked` (`src/cooked.ts`), and uses up a Blue Apron delivery if there's one to use. In a week, cooked Blue Apron recipes are put away under "Cooked".

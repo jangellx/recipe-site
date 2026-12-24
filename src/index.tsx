@@ -6,10 +6,12 @@ import { currentSession, endSession, isOwner, now, safeNext, startSession } from
 import { VERSION, findGone, findVariantChanges, loadSaved, readOrder, saveOrder } from "./deliveries";
 import { fetchPage } from "./fetch-page";
 import { TYPES, cleanSourceUrl, httpsUrl, importRecipe, ldJsonFromHtml, textToSteps, toLines, type Recipe } from "./recipe";
+import { loseItLink } from "./loseit";
+import { readNutrition } from "./nutrition";
 import { recipeFromText } from "./paste";
 import { SIZES, scaleRecipe } from "./scale";
 import { justCooked, markCooked, markDelivery, unmark } from "./cooked";
-import { findPhotos, savePhotos, withoutPhotos, withPhotos } from "./photos";
+import { findMissing, saveMissing, withoutExtras, withPhotos } from "./photos";
 import { shoppingList } from "./shopping";
 import { fromBase64, ownPhotosFirst, saveUploads, tidyUploads, withUploads } from "./uploads";
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
@@ -66,16 +68,16 @@ app.use(async (c, next) => {
 
 const timeZone = (c: Context<App>) => (c.req.raw.cf?.timezone as string | undefined) ?? "America/New_York";
 
-type Row = Omit<Saved, "ingredients" | "steps" | "variants"> & { ingredients: string; steps: string; variants: string };
-const fromRow = (r: Row): Saved => ({ ...r, ingredients: JSON.parse(r.ingredients), steps: JSON.parse(r.steps), variants: JSON.parse(r.variants) });
+type Row = Omit<Saved, "ingredients" | "steps" | "variants" | "nutrition"> & { ingredients: string; steps: string; variants: string; nutrition: string };
+const fromRow = (r: Row): Saved => ({ ...r, ingredients: JSON.parse(r.ingredients), steps: JSON.parse(r.steps), variants: JSON.parse(r.variants), nutrition: JSON.parse(r.nutrition) });
 
 async function getRecipe(c: Context<App>): Promise<Saved | null> {
   const row = await c.env.DB.prepare("SELECT * FROM recipes WHERE id = ?").bind(c.req.param("id")).first<Row>();
   return row && fromRow(row);
 }
 
-const FIELDS = ["title", "description", "image", "source_url", "type", "servings", "prep_minutes", "cook_minutes", "total_minutes", "ingredients", "steps"] as const;
-const values = (r: Recipe) => FIELDS.map((f) => (f === "ingredients" || f === "steps" ? JSON.stringify(r[f]) : r[f]));
+const FIELDS = ["title", "description", "image", "source_url", "type", "servings", "prep_minutes", "cook_minutes", "total_minutes", "ingredients", "steps", "nutrition"] as const;
+const values = (r: Recipe) => FIELDS.map((f) => (f === "ingredients" || f === "steps" ? JSON.stringify(r[f]) : f === "nutrition" ? JSON.stringify(r[f] ?? {}) : r[f]));
 
 /**
  * Saves a recipe. One already imported from the same address isn't saved twice: it's counted, and
@@ -117,7 +119,7 @@ app.get("/", async (c) => {
   const score = terms.map((_, i) => `(instr(lower(title), ?${i + 3}) > 0 OR instr(lower(ingredients), ?${i + 3}) > 0 OR instr(lower(notes), ?${i + 3}) > 0)`).join(" + ") || "1";
   const order = weekly ? "date, title COLLATE NOCASE" : (Object.hasOwn(SORTS, sort) ? SORTS[sort] : SORTS.added).sql;
   const db = c.env.DB;
-  const cards = "SELECT id, title, source_url, image, type, total_minutes, created_at, favorite, add_count, (SELECT COUNT(*) FROM cooked WHERE recipe_id = recipes.id) AS cooked FROM recipes";
+  const cards = "SELECT id, title, source_url, image, type, total_minutes, nutrition->>'calories' AS calories, created_at, favorite, add_count, (SELECT COUNT(*) FROM cooked WHERE recipe_id = recipes.id) AS cooked FROM recipes";
   const [recent, used, types, anyBlueApron, all, mail] = await db.batch<any>([
     db.prepare(`${cards} WHERE last_used_at IS NOT NULL ORDER BY last_used_at DESC LIMIT 6`),
     db.prepare(`${cards} WHERE use_count > 0 ORDER BY use_count DESC, last_used_at DESC LIMIT 6`),
@@ -172,7 +174,7 @@ app.get("/r/:id", async (c) => {
   ]);
   const days = dates.results.map((d: { date: string }) => d.date);
   const version = old.results.some((v: { id: string }) => v.id === c.req.query("version")) ? c.req.query("version")! : "";
-  const shown = version ? { ...recipe, ...(await getVersion(c, recipe.id, version)), variants: [] } : chooseVariant(recipe, c.req.query("variant") ?? "");
+  const shown = version ? { ...recipe, nutrition: {}, ...(await getVersion(c, recipe.id, version)), variants: [] } : chooseVariant(recipe, c.req.query("variant") ?? "");
   return c.html(<RecipePage recipe={shown} usual={recipe.variant} swaps={activeSwaps(swaps.results as Swap[], days, localDate(now(), timeZone(c)))} versions={[...old.results, { id: "", replaced_at: null }]} version={version} convection={setting.results[0]?.value === "1"}
     size={size} units={units} origin={new URL(c.req.url).origin} cooked={{ ...cooked.results[0], just: justCooked(cooked.results[0].last, now()) }} onList={list.results.length > 0} deliveries={days} from={from} zone={timeZone(c)} />);
 });
@@ -195,11 +197,15 @@ function recipeFromForm(form: FormData): Recipe | string {
     total_minutes: minutes("total_minutes"),
     ingredients: text("ingredients").split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
     steps: textToSteps(text("steps")),
+    nutrition: readNutrition({ calories: text("calories") }),
   };
   return recipe.title && recipe.ingredients.length && recipe.steps.length
     ? recipe
     : "A recipe needs a title, at least one ingredient and at least one step.";
 }
+
+const NO_LINK = "The Lose It! link has to start with https:// or loseit://. Go back and check it, or empty that box.";
+const setLink = (c: Context<App>, id: string, link: string) => c.env.DB.prepare("UPDATE recipes SET loseit = ? WHERE id = ?").bind(link, id);
 
 app.get("/new", (c) => c.html(<EditPage />));
 app.post("/new", async (c) => {
@@ -207,11 +213,14 @@ app.post("/new", async (c) => {
   const recipe = recipeFromForm(form);
   const read = typeof recipe === "string" ? recipe : await withUploads(recipe, form);
   if (typeof read === "string") return c.html(<MessagePage title="Not saved" text={read} />, 400);
+  const link = loseItLink(String(form.get("loseit") ?? ""));
+  if (link === null) return c.html(<MessagePage title="Not saved" text={NO_LINK} />, 400);
   if (read.uploads.length) await c.env.DB.batch(saveUploads(c.env.DB, read.uploads, now()));
-  const added = await addAndShow(c, read.recipe);
+  const { id, again } = await addRecipe(c, read.recipe);
+  if (link) await setLink(c, id, link).run();
   // One already here keeps its own photo.
   if (read.uploads.length) await tidyUploads(c.env.DB).run();
-  return added;
+  return c.redirect(`/r/${id}?from=${again ? "again" : "added"}`, 303);
 });
 
 app.get("/photo/:id", async (c) => {
@@ -254,13 +263,14 @@ app.post("/r/:id/restore", async (c) => {
  * variant stays the one you ordered, and anything the site leaves out carries over.
  */
 function newer(saved: Saved, site: Recipe & Partial<Offered>): Recipe | null {
-  const { ingredients, steps } = site.variants ? chooseVariant(site as Offered, saved.variant) : site;
+  const { ingredients, steps, nutrition } = site.variants ? chooseVariant(site as Offered, saved.variant) : site;
   const recipe = ownPhotosFirst({
     ...site, ingredients, steps: withPhotos(steps, saved.steps), type: saved.type, source_url: saved.source_url,
     image: site.image || saved.image, description: site.description || saved.description,
+    nutrition: Object.keys(nutrition ?? {}).length ? nutrition : saved.nutrition,
   }, saved);
   // Photo addresses can differ on every visit, and wording around the recipe isn't worth a version.
-  const what = (r: Recipe) => withoutPhotos([r.title, r.servings, r.prep_minutes, r.cook_minutes, r.total_minutes, r.ingredients, r.steps]);
+  const what = (r: Recipe) => withoutExtras([r.title, r.servings, r.prep_minutes, r.cook_minutes, r.total_minutes, r.ingredients, r.steps]);
   return what(recipe) === what(saved) ? null : recipe;
 }
 const bySource = async (c: Context<App>, source: string) => {
@@ -281,8 +291,8 @@ app.post("/r/:id/refresh", async (c) => {
   if (!site) return sorry("That page no longer has recipe data to read.");
   const recipe = newer(saved, site);
   if (recipe) await update(c, saved.id, recipe);
-  const photos = recipe ? [] : findPhotos([{ ...site, variants: [], variant: "" }], await loadSaved(c.env.DB));
-  await savePhotos(c.env.DB, photos);
+  const photos = recipe ? [] : findMissing([{ ...site, variants: [], variant: "" }], await loadSaved(c.env.DB));
+  await saveMissing(c.env.DB, photos);
   return c.redirect(`/r/${saved.id}?from=${recipe ? "refreshed" : photos.length ? "photos" : "current"}`, 303);
 });
 
@@ -301,10 +311,17 @@ app.post("/r/:id/edit", async (c) => {
   const keep = form.has("keep");
   const saved = await getRecipe(c);
   if (!saved) return c.notFound();
+  const link = loseItLink(String(form.get("loseit") ?? ""));
+  if (link === null) return c.html(<MessagePage title="Not saved" text={NO_LINK} />, 400);
+  // The form has only the calories. The rest still holds, unless this is a new version.
+  if (!keep) {
+    const { calories, ...rest } = saved.nutrition ?? {};
+    recipe.nutrition = { ...recipe.nutrition, ...rest };
+  }
   // The form has only the steps' text, so their photos come from the saved recipe.
   const read = await withUploads(recipe, form, saved);
   if (typeof read === "string") return c.html(<MessagePage title="Not saved" text={read} />, 400);
-  await c.env.DB.batch([...saveUploads(c.env.DB, read.uploads, now()), ...(keep ? [keepVersion(c, id)] : []), overwrite(c, id, read.recipe), tidyUploads(c.env.DB)]);
+  await c.env.DB.batch([...saveUploads(c.env.DB, read.uploads, now()), ...(keep ? [keepVersion(c, id)] : []), overwrite(c, id, read.recipe), setLink(c, id, link), tidyUploads(c.env.DB)]);
   return c.redirect(`/r/${id}?from=${keep ? "versioned" : "saved"}`, 303);
 });
 app.post("/r/:id/favorite", async (c) => {
@@ -460,7 +477,7 @@ app.post("/add", async (c) => {
   const recipe = importRecipe(blocks, page.url);
   if (!recipe) return c.html(<AddPage origin={origin} address={address} error="That page has no recipe data to import. You can type it in instead." />, 422);
   const existing = await bySource(c, recipe.source_url);
-  if (existing) return c.html(<ConfirmPage groups={[{ found: [{ pick: "0-0", recipe, existing }] }]} newer={Boolean(newer(existing, recipe))} photos={findPhotos([{ ...recipe, variants: [], variant: "" }], await loadSaved(c.env.DB)).length} gone={[]} changes={[]} missing={[]} page={JSON.stringify({ url: page.url, blocks })} zone={timeZone(c)} />);
+  if (existing) return c.html(<ConfirmPage groups={[{ found: [{ pick: "0-0", recipe, existing }] }]} newer={Boolean(newer(existing, recipe))} photos={findMissing([{ ...recipe, variants: [], variant: "" }], await loadSaved(c.env.DB)).length} gone={[]} changes={[]} missing={[]} page={JSON.stringify({ url: page.url, blocks })} zone={timeZone(c)} />);
   return addAndShow(c, recipe);
 });
 
@@ -486,7 +503,7 @@ function readBookmark(data: string) {
     sent = JSON.parse(data);
     for (const page of (sent.pages ?? [sent]).slice(0, 60)) { // The first bookmarks sent one bare page.
       const recipe = importRecipe([page.blocks].flat().map(String), String(page.url), String(page.servings ?? ""));
-      if (recipe?.source_url && !recipes.some((r) => r.source_url === recipe.source_url)) recipes.push(withVariants(recipe, page.variants, page.variant));
+      if (recipe?.source_url && !recipes.some((r) => r.source_url === recipe.source_url)) recipes.push(withVariants({ ...recipe, nutrition: { ...recipe.nutrition, ...readNutrition(page.nutrition) } }, page.variants, page.variant));
     }
   } catch {}
   return { recipes, order: readOrder(sent, cleanSourceUrl), missing: [sent?.missing ?? []].flat().map(String) };
@@ -513,19 +530,19 @@ app.post("/add/:step{preview|page}", async (c) => {
   }));
   const existing = !order && recipes.length === 1 ? await bySource(c, recipes[0].source_url) : null;
   const latest = existing && newer(existing, recipes[0]);
-  if (c.req.param("step") === "preview") return c.html(<ConfirmPage groups={groups} newer={Boolean(latest)} photos={findPhotos(recipes, saved).length} gone={gone} changes={changes} missing={missing} page={page} zone={zone} />);
+  if (c.req.param("step") === "preview") return c.html(<ConfirmPage groups={groups} newer={Boolean(latest)} photos={findMissing(recipes, saved).length} gone={gone} changes={changes} missing={missing} page={page} zone={zone} />);
 
   const picks = form.getAll("pick");
   const picked = groups.flatMap((g) => g.found).filter((f) => picks.includes(f.pick));
   if (order) {
     const drops = form.getAll("drop");
     const r = await saveOrder(c.env.DB, order, picked, gone.filter((g) => drops.includes(g.key)), saved, now(), changes);
-    await savePhotos(c.env.DB, findPhotos(recipes, await loadSaved(c.env.DB)));
+    await saveMissing(c.env.DB, findMissing(recipes, await loadSaved(c.env.DB)));
     await retryMail(c.env.DB, localDate(now(), zone));
     // Orders are mostly for the weeks ahead, so show those too.
     return c.redirect(`/?source=blueapron&show=upcoming&added=${r.added}&placed=${r.moved}&removed=${r.removed}`, 303);
   }
-  await savePhotos(c.env.DB, findPhotos(recipes, saved));
+  await saveMissing(c.env.DB, findMissing(recipes, saved));
   if (existing && form.has("photos")) return c.redirect(`/r/${existing.id}?from=photos`, 303);
   if (!picked.length) return c.html(<MessagePage title="Nothing added" text="No recipes were ticked." />);
   if (latest && form.has("update")) {

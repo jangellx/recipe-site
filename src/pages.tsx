@@ -1,3 +1,5 @@
+import { LOSE_IT } from "./loseit.ts";
+import { nutritionList } from "./nutrition.ts";
 import { isUpload } from "./uploads.ts";
 import { amountPieces, namePieces, plainAmounts, withAmounts } from "./amounts.ts";
 import type { Child } from "hono/jsx";
@@ -13,8 +15,8 @@ import { toConvection, usesOven } from "./convection";
 import { byWeek } from "./weeks";
 import { TYPES, stepsToText, toJsonLd, type Recipe } from "./recipe";
 
-export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string };
-export type Card = Pick<Saved, "id" | "title" | "source_url" | "image" | "type" | "total_minutes" | "created_at" | "favorite" | "add_count"> & { cooked: number; delivery?: string | null; cycle?: string | null; done?: number | null; score?: number };
+export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string; loseit: string };
+export type Card = Pick<Saved, "id" | "title" | "source_url" | "image" | "type" | "total_minutes" | "created_at" | "favorite" | "add_count"> & { calories?: number | null; cooked: number; delivery?: string | null; cycle?: string | null; done?: number | null; score?: number };
 export type Session = { id: string; device: string; created_at: number; last_seen_at: number };
 
 export const SORTS: Record<string, { label: string; sql: string }> = {
@@ -79,8 +81,9 @@ const Added = ({ recipe: r, zone }: { recipe: Pick<Card, "created_at" | "add_cou
 );
 
 /** Copies the name, for pasting into other apps. Blue Apron's recipes say so, to tell them from others with the same name. */
+const copiedName = (r: Pick<Saved, "title" | "source_url">) => `${r.source_url.startsWith("https://www.blueapron.com/") ? "Blue Apron " : ""}${r.title}`;
 const CopyName = ({ recipe: r }: { recipe: Pick<Saved, "title" | "source_url"> }) => (
-  <button type="button" class="copy-name" data-copy={`${r.source_url.startsWith("https://www.blueapron.com/") ? "Blue Apron " : ""}${r.title}`} aria-label={`Copy the name ${r.title}`} title="Copy name">
+  <button type="button" class="copy-name" data-copy={copiedName(r)} aria-label={`Copy the name ${r.title}`} title="Copy name">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sheets" d="M9 8.5h9.5a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1zM4.5 15.5V4a1 1 0 0 1 1-1H15" /><path class="tick" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
   </button>
 );
@@ -104,7 +107,7 @@ const Cards = ({ recipes, zone, row }: { recipes: Card[]; zone: string; row?: bo
         <a href={`/r/${r.id}`}>
           {r.image ? <img src={r.image} alt="" loading="lazy" /> : <span class="no-photo" aria-hidden="true">{r.title[0]}</span>}
           <strong>{r.title}</strong>
-          <small>{[r.type, r.total_minutes && duration(r.total_minutes)].filter(Boolean).join(", ")}</small>
+          <small>{[r.type, r.total_minutes && duration(r.total_minutes), r.calories && `${r.calories} cal`].filter(Boolean).join(", ")}</small>
           <small><Added recipe={r} zone={zone} /></small>
           {r.cooked > 0 && <small>{times(r.cooked)}</small>}
         </a>
@@ -226,7 +229,7 @@ const NOTICES: Record<string, string> = {
   versioned: "New version saved. The earlier one is kept, and you can flip back to it above.",
   restored: "This is the current version again. The one it replaced is kept as an earlier version.",
   refreshed: "Updated from the website. The one you had is kept, and you can flip back to it above.",
-  photos: "Step photos added. Nothing else changed.",
+  photos: "Added what was missing. Nothing else changed.",
   current: "Nothing to update: the website has the same recipe.",
   listed: "Added to your shopping list.",
   swapped: "Ingredient change saved. The original is crossed out.",
@@ -278,7 +281,9 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
     r.prep_minutes && !allActive && `${duration(r.prep_minutes)} ${r.source_url.startsWith("https://www.blueapron.com/") ? "active" : "prep"}`,
     r.cook_minutes && `${duration(r.cook_minutes)} cooking`,
     r.total_minutes && `${duration(r.total_minutes)} total`,
+    r.nutrition?.calories && `${r.nutrition.calories} calories per serving`,
   ].filter(Boolean);
+  const nutrition = nutritionList(r.nutrition);
   return (
     // The JSON-LD is in the page as sent, not added by a script: that's what HomeView is known to read.
     <Layout title={r.title} head={<script type="application/ld+json">{raw(toJsonLd(named))}</script>}>
@@ -327,6 +332,10 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
                 <button class="plain">Add to shopping list</button>
               </form>
             )}
+            {/* public/app.js copies the name before it opens the app. */}
+            <p class="actions">{r.loseit
+              ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
+              : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy name and open Lose It!</a>}</p>
             <p class="tip">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked.</p>
           </div>
         </div>
@@ -367,6 +376,13 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
             </ol>
           </section>
         </div>
+        {nutrition.length > 0 && (
+          <details>
+            <summary>Nutrition per serving</summary>
+            {swaps.length > 0 && <p class="tip">This is for the original ingredients.</p>}
+            <dl class="nutrition">{nutrition.map(([name, amount]) => <div><dt>{name}</dt><dd>{amount}</dd></div>)}</dl>
+          </details>
+        )}
         <form method="post" action={`/r/${r.id}/notes`} class="edit" id="notes">
           <h2>My notes</h2>
           <input type="hidden" name="back" value={link(size, units)} />
@@ -460,6 +476,12 @@ export function EditPage({ recipe, draft, same = [], text, zone = "UTC" }: { rec
           </details>
         ) : <p class="tip">Once it’s saved, you can add photos to its steps too: choose Edit.</p>}
         <Field name="source_url" label="Source address" type="url" />
+        <label>Calories per serving<input name="calories" type="number" min="0" value={String(r?.nutrition?.calories ?? "")} /></label>
+        <label>
+          Lose It! link
+          <small>Optional. If Lose It! gives you a link to this recipe, paste it here. Without one, the recipe’s button copies its name to search for.</small>
+          <input name="loseit" autocapitalize="off" autocomplete="off" value={recipe?.loseit} />
+        </label>
         <p class="actions"><button>Save recipe</button><a href={recipe ? `/r/${recipe.id}?from=edit` : "/"}>Cancel</a></p>
       </form>
       {recipe && !draft && (
@@ -524,12 +546,12 @@ export function ConfirmPage({ groups, newer, photos, gone, changes, missing, pag
   const orders = Boolean(groups[0].date);
   const nothing = !fresh.length && !gone.length && !changes.length;
   const mine = Boolean(one && all[0].existing && !orders);
-  const title = nothing ? (photos ? "Add step photos?" : "These orders are up to date") : one ? (mine ? `You already have ${all[0].recipe.title}` : `Add ${all[0].recipe.title}?`) : gone.length || (changes.length && !fresh.length) ? "Update your recipes?" : `Add ${fresh.length === all.length ? `these ${all.length}` : fresh.length} recipe${fresh.length === 1 ? "" : "s"}?`;
+  const title = nothing ? (photos ? "Fill in your recipes?" : "These orders are up to date") : one ? (mine ? `You already have ${all[0].recipe.title}` : `Add ${all[0].recipe.title}?`) : gone.length || (changes.length && !fresh.length) ? "Update your recipes?" : `Add ${fresh.length === all.length ? `these ${all.length}` : fresh.length} recipe${fresh.length === 1 ? "" : "s"}?`;
   return (
     <Layout title={title}>
       <h1>{title}</h1>
       {missing.length > 0 && <p class="notice" role="status">Couldn’t read {missing.join(", ")}. Nothing already saved is affected. Try again later, or add {missing.length === 1 ? "it" : "them"} from the recipe’s own page.</p>}
-      {photos > 0 && <p>{mine ? "The website has photos of its steps, which yours doesn’t show yet." : `Photos of the steps will be added to ${photos === 1 ? "a recipe" : `${photos} recipes`} you already have.`} Adding them changes nothing else.</p>}
+      {photos > 0 && <p>{mine ? "The website has step photos or nutrition facts that yours doesn’t have yet." : `Step photos or nutrition facts will be added to ${photos === 1 ? "a recipe" : `${photos} recipes`} you already have.`} Adding them changes nothing else.</p>}
       <form method="post" action="/add/page">
         <input type="hidden" name="page" value={page} />
         {gone.length > 0 && (
@@ -575,7 +597,7 @@ export function ConfirmPage({ groups, newer, photos, gone, changes, missing, pag
                       {r.image && <img src={r.image} alt="" />}
                       <span>
                         <strong>{r.title}</strong>
-                        <small>{done ? "Already added" : premade(r) ? "Looks ready-made, so it’s left out" : `${r.ingredients.length} ingredients, ${r.steps.length} steps`}</small>
+                        <small>{done ? "Already added" : premade(r) ? "Looks ready-made, so it’s left out" : `${r.ingredients.length} ingredients, ${r.steps.length} steps${r.nutrition?.calories ? `, ${r.nutrition.calories} cal` : ""}`}</small>
                         {existing && !done && <small>You have this one, added <Day time={existing.created_at} zone={zone} />. It won’t be saved twice.</small>}
                         {newer && <small>The website’s recipe is different from yours. If you update, yours is kept as an earlier version.</small>}
                       </span>
@@ -588,8 +610,8 @@ export function ConfirmPage({ groups, newer, photos, gone, changes, missing, pag
         ))}
         <p class="actions">
           {/* Even with nothing to add, a delivery's date may have moved. */}
-          {mine && photos > 0 && <button name="photos" value="1">Add step photos</button>}
-          <button autofocus={one && !photos} class={mine && photos > 0 ? "plain" : undefined}>{nothing ? (photos ? "Add photos" : "Done") : gone.length || (changes.length && !fresh.length) ? "Update recipes" : one ? (newer ? "Keep mine" : mine ? "Add it again" : "Add recipe") : "Add recipes"}</button>
+          {mine && photos > 0 && <button name="photos" value="1">Add what’s missing</button>}
+          <button autofocus={one && !photos} class={mine && photos > 0 ? "plain" : undefined}>{nothing ? (photos ? "Add what’s missing" : "Done") : gone.length || (changes.length && !fresh.length) ? "Update recipes" : one ? (newer ? "Keep mine" : mine ? "Add it again" : "Add recipe") : "Add recipes"}</button>
           {newer && <button name="update" value="1" class="plain">Update from the website</button>}
           <a href={orders ? "https://www.blueapron.com/orders" : all[0].recipe.source_url}>Go back</a>
         </p>
