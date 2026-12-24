@@ -1,0 +1,28 @@
+{
+  // Shared by everyone. Your own values are in site.json, and scripts/config.ts puts them in the
+  // places marked SITE_ to make wrangler.site.jsonc, which is what gets deployed.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "recipes",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-10-01",
+  // Only the custom domain serves the site, so nothing can go around Cloudflare Access.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "SITE_DOMAIN", "custom_domain": true }],
+  "dev": { "port": 8787, "host": "localhost:8787" },
+  "assets": { "directory": "public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "recipes",
+      "database_id": "SITE_DATABASE_ID",
+      // Local dev keeps its own database (its data is stored under this id).
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The Access application that guards /login. Until both are right, nobody can sign in.
+  // OWNER_EMAIL is a secret: wrangler secret put OWNER_EMAIL
+  "vars": { "ACCESS_TEAM_DOMAIN": "SITE_ACCESS_TEAM_DOMAIN", "ACCESS_AUD": "SITE_ACCESS_AUD" },
+  "observability": { "enabled": true }
+}

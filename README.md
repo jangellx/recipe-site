@@ -1,0 +1,103 @@
+# Recipes
+
+A private recipe library whose pages open in HomeView's cooking view. It's a Cloudflare Worker with a D1 database. It's made for one person: only the owner's email address can sign in.
+
+HomeView's Safari builds its step-by-step view from the schema.org Recipe JSON-LD in a page ([WebKit's post](https://webkit.org/blog/18608/safari-on-apple-homeview/)). `src/recipe.ts` cleans up what a recipe site publishes, splits long steps between sentences, spells out times so HomeView offers timers, and writes that JSON-LD.
+
+## Try it
+
+You need [Node.js](https://nodejs.org) 24 or later.
+
+1. `npm install`
+2. Make a file called `.dev.vars` containing `DEV_LOGIN=1`
+3. `npm run dev`, then open http://localhost:8787
+
+## Work on it
+
+- `npm run dev`: the site at http://localhost:8787, with its own local database. Needs a `.dev.vars` file containing `DEV_LOGIN=1`, which signs you in without Cloudflare Access.
+- `npm test` and `npm run typecheck`
+- `node test/smoke.mjs`: end-to-end check, while the dev server runs
+
+## Signing in
+
+Cloudflare Access protects `/login` only, and emails a code. The Worker checks Access's signed token, then sets its own cookie, which lasts 400 days from the last visit. (An Access session can't exceed a month.) Every other page needs that cookie. The Devices page signs devices out.
+
+To add another way to sign in, add a login method to the Access application. The Worker needs no change as long as it reports the same email address.
+
+## First deployment
+
+You need a Cloudflare account (the free plan is enough) and a domain on it. What belongs to your site goes in `site.json`, which git ignores, so you can pull updates without losing it. Keep a copy somewhere safe.
+
+1. Copy `site.example.json` to `site.json`, and set `domain` to the address you want.
+2. `npx wrangler d1 create recipes`, and set `databaseId` to the id it gives. If it offers to change `wrangler.jsonc`, say no.
+3. Enable Zero Trust in the Cloudflare dashboard, with One-time PIN as a login method. Set `accessTeamDomain` to your team domain.
+4. Create a self-hosted Access application for your address followed by `/login`, with one Allow policy for your email address. Set `accessAud` to its audience tag.
+5. On a Mac, `npm run shortcut` makes the iPhone shortcut. Without it, the Add page's shortcut link leads nowhere.
+6. `npm run db:migrate:remote`, then `npm run deploy`, then `npx wrangler secret put OWNER_EMAIL`.
+
+After that, `npm run deploy` publishes changes. For any other Wrangler command that needs your site's values, use `npm run wrangler --`, such as `npm run wrangler -- d1 execute recipes --remote --command "…"`.
+
+## Pasted text
+
+`src/paste.ts` reads recipes pasted as text, such as an LLM's answer in Markdown. It's a best guess, so it opens in the edit form and saves nothing until you do.
+
+## Blue Apron
+
+Blue Apron turns servers away, so importing by address can't work there. The Save Recipe bookmark (`src/bookmark.ts`) reads recipes in your own browser instead, and works on any site with recipe data.
+
+On Blue Apron's orders page it adds a button to each upcoming delivery, which reads every recipe in it. That relies on how Blue Apron's page keeps its data, so it's the part most likely to break if they redesign it. The bookmark on a single recipe's page doesn't depend on that.
+
+Changing `src/bookmark.ts` means replacing the bookmark in your browser.
+
+The deliveries are kept in the `deliveries` table, and `src/deliveries.ts` works out what changed. A recipe that leaves an order is removed only if that order is what brought it in, and it isn't a favorite, edited, or in another delivery.
+
+Adding a recipe you already have counts it (`add_count`) and moves its date to now, instead of saving it twice.
+
+### Variants
+
+A recipe can often be ordered several ways, such as with chorizo or without meat. The bookmark reads them all from the data in the recipe's page, and the ordered item's ID says which one you're getting. That one becomes the recipe (`recipes.variant`), and the others get buttons (`src/variants.ts`). If a change of order switches the variant, a recipe you had edited is kept as an earlier version.
+
+### Changed ingredients
+
+Blue Apron emails you when it replaces an ingredient. `src/swaps.ts` reads those emails and crosses out the original beside the new one. A change counts for the delivery it was sent about, so ordering the recipe again later brings the original back.
+
+An email can be pasted on the Add page, or forwarded: the Worker's `email` handler takes mail sent to the address in the `mail_address` setting and rejects the rest. That needs a Cloudflare Email Routing rule for a subdomain. The main page says what each one did until you dismiss it, and the latest 20 can be read on the Devices page.
+
+## Sizes
+
+A recipe page has ½×, 1× and 2× (`?size=half`, `?size=double`), worked out by `src/scale.ts` each time and never saved. Only ingredient amounts and servings change, on the page and in what HomeView reads.
+
+Where a line gives both volume and weight, only one shows (`?units=weight`, `src/units.ts`).
+
+## Step photos
+
+A step's photo comes from the recipe data's `HowToStep.image`, or from Blue Apron's own data for its variants, and loads from the site it's on. It goes into the JSON-LD too, though Apple doesn't say whether HomeView shows it. `src/photos.ts` matches photos to steps by their words, which keeps them through edits and adds them to recipes saved without any. Photos alone never count as a change to a recipe.
+
+## Cooked
+
+Each time a recipe is cooked is a row in `cooked` (`src/cooked.ts`), and uses up a Blue Apron delivery if there's one to use. In a week, cooked Blue Apron recipes are put away under "Cooked".
+
+Opening a recipe on HomeView counts, once in twelve hours. HomeView can't be told apart by its user agent, so `public/app.js` goes by screen size. The Devices page says what size a device reports and whether that counts. There are buttons to count or take back a time by hand.
+
+## Notes, versions, convection and shopping
+
+- Notes belong to a recipe, not a version, and go to HomeView in its description.
+- "Paste a new version" files the old one in `versions`. "Use this version" swaps the two.
+- Convection (`src/convection.ts`) is one setting for every device. It lowers oven temperatures as pages are shown and never changes what's saved.
+- `src/shopping.ts` adds up ingredients only when their names match.
+
+## Recipes you already have
+
+A recipe is matched by its source address, so adding it again only moves its date and count. If the website's version is different, you can update yours, from there or from the recipe's own page; the old one is kept as an earlier version. Sites that turn servers away, Blue Apron included, update through the bookmark. Pasted text has no address, so it's matched by name, and can be saved as a new version.
+
+## Share menu shortcut
+
+`npm run shortcut` builds and signs `public/save-recipe.shortcut` on a Mac. It has your address in it, so git ignores it. Run it after changing `src/bookmark.ts`, deploy, then add it to the iPhone again.
+
+## Backup
+
+Devices, Download all recipes. The file has every recipe, delivery and version, in the same shape as the database tables.
+
+## License
+
+MIT, in `LICENSE`. This isn't affiliated with Apple or Blue Apron.

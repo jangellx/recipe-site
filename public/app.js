@@ -1,0 +1,116 @@
+// Small helpers; every page works without them except the bookmark import.
+document.addEventListener("submit", (e) => {
+  const question = e.target.dataset.confirm;
+  if (question && !confirm(question)) e.preventDefault();
+});
+
+// A double click would count a recipe as added twice.
+document.addEventListener("submit", (e) => {
+  if (e.defaultPrevented || e.target.matches(".favorite")) return;
+  if (e.target.dataset.sent) e.preventDefault();
+  e.target.dataset.sent = "1";
+});
+addEventListener("pageshow", () => {
+  for (const f of document.forms) delete f.dataset.sent;
+});
+
+document.addEventListener("change", (e) => {
+  if ("submit" in e.target.dataset) e.target.form.requestSubmit();
+});
+
+document.addEventListener("click", async (e) => {
+  if (e.target.closest("[data-bookmark]")) {
+    e.preventDefault();
+    alert("Drag this to your bookmarks, then use it on a recipe’s page.");
+  }
+  const copy = e.target.closest("[data-copy]");
+  if (copy) {
+    try {
+      await navigator.clipboard.writeText(copy.dataset.copy);
+    } catch {
+      return alert(`Couldn’t copy. Here it is to copy yourself:\n\n${copy.dataset.copy}`);
+    }
+    if (!copy.matches(".copy-name")) return void (copy.textContent = "Copied");
+    copy.classList.add("copied");
+    setTimeout(() => copy.classList.remove("copied"), 1500);
+  }
+});
+
+// Hearts change in place. A recipe can be on the page more than once, so all of its hearts change.
+document.addEventListener("submit", async (e) => {
+  if (!e.target.matches(".favorite")) return;
+  e.preventDefault();
+  const on = e.target.elements.on.value;
+  const show = (pressed) => {
+    for (const f of document.querySelectorAll(".favorite")) {
+      if (f.action !== e.target.action) continue;
+      f.elements.on.value = pressed ? "0" : "1";
+      f.querySelector("button").setAttribute("aria-pressed", pressed);
+    }
+  };
+  show(on === "1");
+  try {
+    const res = await fetch(e.target.action, { method: "POST", body: new URLSearchParams({ on }), redirect: "manual" });
+    if (res.type !== "opaqueredirect") throw new Error(res.status);
+  } catch {
+    show(on !== "1");
+    alert("Couldn’t change that favorite. Check your connection, or sign in again.");
+  }
+});
+
+// HomeView's Safari says it's an iPhone, but its screen is smaller than any phone's or tablet's:
+// 1088 x 1088 pixels, so 544 points at 2x, where the shortest iPhone is 568. Opening a recipe there counts it as cooked. A page that
+// Safari brings back by itself doesn't count, nor one it loads before you go to it.
+const onHomeView = Math.max(screen.width, screen.height) <= 560;
+const recipe = document.querySelector("[data-cook]");
+if (recipe && onHomeView && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
+  const count = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", count);
+    fetch(recipe.dataset.cook, { method: "POST", body: new URLSearchParams({ seen: "1" }), keepalive: true }).catch(() => {});
+  };
+  document.addEventListener("visibilitychange", count);
+  count();
+}
+const screenNote = document.querySelector("[data-screen]");
+if (screenNote) {
+  screenNote.hidden = false;
+  screenNote.textContent = `This device’s screen is ${screen.width} × ${screen.height}, so opening a recipe here ${onHomeView ? "counts it as cooked, as on HomeView" : "doesn’t count it as cooked"}.`;
+}
+
+// A step's photo that its site has taken down leaves no gap.
+for (const img of document.querySelectorAll(".step img")) {
+  const hide = () => { img.hidden = true; };
+  if (img.complete && img.currentSrc && !img.naturalWidth) hide();
+  img.addEventListener("error", hide);
+}
+
+// The Save Recipe bookmark leaves the page's recipe data after the # in the address.
+// Sending it to be previewed saves nothing: the next page asks first.
+const form = document.getElementById("from-bookmark");
+async function readBookmark() {
+  if (!form || location.hash.length < 2) return;
+  const sent = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname);
+  try {
+    if (sent[0] === "z") {
+      const bytes = Uint8Array.from(atob(sent.slice(1).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      form.elements.page.value = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    } else form.elements.page.value = decodeURIComponent(sent); // Bookmarks from before it was compressed
+  } catch {
+    return alert("Couldn’t read what the bookmark sent. Try it again on the recipe’s page.");
+  }
+  form.submit();
+}
+readBookmark();
+addEventListener("hashchange", readBookmark);
+
+// Checked shopping items are remembered on this device.
+const boxes = [...document.querySelectorAll("[data-item]")];
+if (boxes.length) {
+  const have = new Set(JSON.parse(localStorage.getItem("have") ?? "[]"));
+  for (const b of boxes) b.checked = have.has(b.dataset.item);
+  document.addEventListener("change", (e) => {
+    if (boxes.includes(e.target)) localStorage.setItem("have", JSON.stringify(boxes.filter((b) => b.checked).map((b) => b.dataset.item)));
+  });
+}

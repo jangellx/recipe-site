@@ -1,0 +1,6 @@
+{
+  "domain": "recipes.example.com",
+  "databaseId": "",
+  "accessTeamDomain": "something.cloudflareaccess.com",
+  "accessAud": ""
+}

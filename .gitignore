@@ -1,0 +1,10 @@
+node_modules
+.wrangler
+.dev.vars
+.DS_Store
+.claude/settings.local.json
+# Yours alone
+site.json
+wrangler.site.jsonc
+public/save-recipe.shortcut
+*.zip

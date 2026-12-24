@@ -1,0 +1,653 @@
+import type { Child } from "hono/jsx";
+import { raw } from "hono/html";
+import { bookmark } from "./bookmark";
+import { scaleRecipe, SIZES } from "./scale";
+import { chooseUnits, UNITS, unitsMatter } from "./units";
+import type { Gone, VariantChange } from "./deliveries";
+import { applySwaps, onlyNew, pieces, spokenIngredient, type Swap } from "./swaps";
+import type { Offered } from "./variants";
+import type { Item } from "./shopping";
+import { toConvection, usesOven } from "./convection";
+import { byWeek } from "./weeks";
+import { TYPES, stepsToText, toJsonLd, type Recipe } from "./recipe";
+
+export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string };
+export type Card = Pick<Saved, "id" | "title" | "source_url" | "image" | "type" | "total_minutes" | "created_at" | "favorite" | "add_count"> & { cooked: number; delivery?: string | null; cycle?: string | null; done?: number | null; score?: number };
+export type Session = { id: string; device: string; created_at: number; last_seen_at: number };
+
+export const SORTS: Record<string, { label: string; sql: string }> = {
+  added: { label: "Newest first", sql: "created_at DESC, title COLLATE NOCASE" },
+  type: { label: "By type", sql: "created_at DESC, title COLLATE NOCASE" },
+  week: { label: "By week", sql: "created_at DESC, title COLLATE NOCASE" },
+  oldest: { label: "Oldest first", sql: "created_at" },
+  recent: { label: "Recently used", sql: "last_used_at IS NULL, last_used_at DESC, created_at DESC" },
+  used: { label: "Most used", sql: "use_count DESC, title COLLATE NOCASE" },
+  title: { label: "A to Z", sql: "title COLLATE NOCASE" },
+};
+
+const duration = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}`);
+const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+
+function Layout({ title, head, children }: { title: string; head?: Child; children?: Child }) {
+  return (
+    <>
+      {raw("<!doctype html>")}
+      <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+          <meta name="color-scheme" content="light dark" />
+          <title>{title}</title>
+          <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+          <link rel="stylesheet" href="/style.css" />
+          <script src="/app.js" defer></script>
+          {head}
+        </head>
+        <body>
+          <header>
+            <a class="brand" href="/">Recipes</a>
+            <nav>
+              <a href="/shopping">Shopping</a><a href="/devices">Devices</a>
+              <a class="button" href="/add">Add recipe</a>
+            </nav>
+          </header>
+          <main>{children}</main>
+        </body>
+      </html>
+    </>
+  );
+}
+
+export const MessagePage = ({ title, text }: { title: string; text: string }) => (
+  <Layout title={title}>
+    <h1>{title}</h1>
+    <p>{text}</p>
+    <p><a href="/">Go to your recipes</a></p>
+  </Layout>
+);
+
+/** The date in your time zone: Workers themselves run on UTC, which would show evenings as tomorrow. */
+const Day = ({ time, zone }: { time: number; zone: string }) => {
+  const date = new Date(time * 1000);
+  return <time datetime={date.toISOString()}>{date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: zone })}</time>;
+};
+
+const Added = ({ recipe: r, zone }: { recipe: Pick<Card, "created_at" | "add_count" | "delivery">; zone: string }) => (
+  <>{r.delivery ? `Delivery ${deliveryDay(r.delivery)}` : <>Added <Day time={r.created_at} zone={zone} /></>}{r.add_count > 1 && ` (${r.add_count} times)`}</>
+);
+
+/** Copies the name, for pasting into other apps. Blue Apron's recipes say so, to tell them from others with the same name. */
+const CopyName = ({ recipe: r }: { recipe: Pick<Saved, "title" | "source_url"> }) => (
+  <button type="button" class="copy-name" data-copy={`${r.source_url.startsWith("https://www.blueapron.com/") ? "Blue Apron " : ""}${r.title}`} aria-label={`Copy the name ${r.title}`} title="Copy name">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sheets" d="M9 8.5h9.5a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1zM4.5 15.5V4a1 1 0 0 1 1-1H15" /><path class="tick" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+  </button>
+);
+
+// public/app.js sends this without leaving the page.
+const Favorite = ({ recipe: r }: { recipe: Pick<Saved, "id" | "title" | "favorite"> }) => (
+  <form method="post" action={`/r/${r.id}/favorite`} class="favorite">
+    <input type="hidden" name="on" value={r.favorite ? "0" : "1"} />
+    <button aria-pressed={r.favorite ? "true" : "false"} aria-label={`Favorite ${r.title}`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.4 3.5 9.2A4.7 4.7 0 0 1 12 6.5a4.7 4.7 0 0 1 8.5 2.7c0 6.2-8.5 11.3-8.5 11.3z" /></svg>
+    </button>
+  </form>
+);
+
+const times = (n: number) => `Cooked ${n === 1 ? "once" : `${n} times`}`;
+
+const Cards = ({ recipes, zone, row }: { recipes: Card[]; zone: string; row?: boolean }) => (
+  <ul class={row ? "cards row-of-cards" : "cards"}>
+    {recipes.map((r) => (
+      <li>
+        <a href={`/r/${r.id}`}>
+          {r.image ? <img src={r.image} alt="" loading="lazy" /> : <span class="no-photo" aria-hidden="true">{r.title[0]}</span>}
+          <strong>{r.title}</strong>
+          <small>{[r.type, r.total_minutes && duration(r.total_minutes)].filter(Boolean).join(", ")}</small>
+          <small><Added recipe={r} zone={zone} /></small>
+          {r.cooked > 0 && <small>{times(r.cooked)}</small>}
+        </a>
+        <CopyName recipe={r} />
+        <Favorite recipe={r} />
+        {r.done != null && (
+          <form method="post" action={`/r/${r.id}/cooked`} class="cook">
+            <input type="hidden" name="cycle" value={r.cycle ?? ""} />
+            {r.done ? <button class="plain" name="undo" value="1" aria-label={`${r.title} isn’t cooked`}>Not cooked</button> : <button class="plain" aria-label={`Mark ${r.title} cooked`}>Mark cooked</button>}
+          </form>
+        )}
+      </li>
+    ))}
+  </ul>
+);
+
+/** A week's recipes, with the Blue Apron ones you've cooked put away below. `open` shows those too. */
+const Week = ({ recipes, zone, open }: { recipes: Card[]; zone: string; open: boolean }) => {
+  const [left, done] = [recipes.filter((r) => !r.done), recipes.filter((r) => r.done)];
+  return (
+    <>
+      {left.length > 0 ? <Cards recipes={left} zone={zone} row /> : <p>You’ve cooked all of these.</p>}
+      {done.length > 0 && <details class="cooked" open={open}><summary>Cooked ({done.length})</summary><Cards recipes={done} zone={zone} row /></details>}
+    </>
+  );
+};
+
+/** An email that came in and hasn't been dismissed. `title` is its recipe's. */
+export type News = Mail & { title: string | null; changes: { original: string; replacement: string }[] };
+
+const MailNews = ({ mail: m }: { mail: News }) => (
+  <div class="notice news" role="status">
+    <p>
+      {m.title ? <>Blue Apron changed <a href={`/r/${m.result}`}>{m.title}</a>{m.changes.length > 0 && `: ${m.changes.map((s) => `${s.replacement} in place of ${s.original}`).join(", ")}`}.</>
+        : m.result === "waiting" ? <>Blue Apron changed an ingredient in a recipe you haven’t saved: <a href="/devices#mail">{m.subject || "No subject"}</a>. The change is made when you add the recipe.</>
+        : <>An email came in, but no ingredient change was found in it: <a href="/devices#mail">{m.subject || "No subject"}</a>.</>}
+    </p>
+    <form method="post" action="/mail/seen"><input type="hidden" name="id" value={m.id} /><button class="plain">Dismiss</button></form>
+  </div>
+);
+
+export function LibraryPage(p: {
+  q: string; type: string; sort: string; favorites: boolean; quick: boolean; terms: number; blueApron: boolean; hasBlueApron: boolean; show: string; zone: string; notice?: string; news: News[]; types: { type: string; count: number }[]; recipes: Card[]; recent: Card[]; used: Card[];
+}) {
+  const now = { q: p.q, type: p.type, source: p.blueApron ? "blueapron" : "", favorites: p.favorites ? "1" : "", quick: p.quick ? "1" : "", sort: p.sort, show: "" };
+  const link = (change: Partial<typeof now>) => {
+    const params = new URLSearchParams(Object.entries({ ...now, ...change }).filter(([, v]) => v));
+    return params.size ? `/?${params}` : "/";
+  };
+  if (!p.types.length) {
+    return (
+      <Layout title="Recipes">
+        <h1>No recipes yet</h1>
+        <p>Paste a link to one you like, or type in your own.</p>
+        <p><a class="button" href="/add">Add your first recipe</a></p>
+      </Layout>
+    );
+  }
+  const sort = p.sort || (p.blueApron ? "week" : p.type ? "added" : "type");
+  const weeks = sort === "week" ? byWeek(p.recipes, p.zone, Date.now() / 1000) : [];
+  // The Blue Apron tab opens on this week. A search or the favorites filter looks through every week.
+  const focused = sort === "week" && p.blueApron && !p.q && !p.favorites && !p.quick && weeks.length > 0;
+  const visible = focused ? weeks.filter((w) => w.when === "now" || w.when === p.show) : weeks;
+  const shown = TYPES.filter((t) => p.types.some((x) => x.type === t && x.count > 0));
+  return (
+    <Layout title="Recipes">
+      {p.notice && <p class="notice" role="status">{p.notice}</p>}
+      {p.news.map((m) => <MailNews mail={m} />)}
+      {p.news.length > 1 && <form method="post" action="/mail/seen" class="dismiss-all"><input type="hidden" name="id" value={p.news[0].id} /><button class="plain" name="all" value="1">Dismiss all</button></form>}
+      <form class="search" action="/" role="search">
+        <input type="search" name="q" value={p.q} placeholder="Name, or ingredients: chicken, lemon" aria-label="Search recipes" />
+        {p.type && <input type="hidden" name="type" value={p.type} />}
+        {p.blueApron && <input type="hidden" name="source" value="blueapron" />}
+        {p.favorites && <input type="hidden" name="favorites" value="1" />}
+        {p.quick && <input type="hidden" name="quick" value="1" />}
+        <select name="sort" aria-label="Sort by" data-submit>
+          {Object.entries(SORTS).map(([key, s]) => <option value={key} selected={key === sort}>{s.label}</option>)}
+        </select>
+        <button>Search</button>
+      </form>
+      <nav class="types" aria-label="Recipe types">
+        <a href={link({ favorites: p.favorites ? "" : "1" })} aria-current={p.favorites ? "true" : undefined}>♥ Favorites</a>
+        <a href={link({ quick: p.quick ? "" : "1" })} aria-current={p.quick ? "true" : undefined}>30 min or less</a>
+        <a href={link({ type: "", source: "" })} aria-current={p.type || p.blueApron ? undefined : "true"}>All</a>
+        {p.hasBlueApron && <a href={link({ type: "", source: "blueapron" })} aria-current={p.blueApron ? "true" : undefined}>Blue Apron</a>}
+        {shown.map((t) => <a href={link({ type: t, source: "" })} aria-current={p.type === t ? "true" : undefined}>{t}</a>)}
+      </nav>
+      {p.recent.length > 0 && <section><h2>Recent</h2><Cards recipes={p.recent} zone={p.zone} /></section>}
+      {p.used.length > 0 && <section><h2>Most used</h2><Cards recipes={p.used} zone={p.zone} /></section>}
+      <section>
+        <h2>{[p.favorites && "Favorites", p.quick && "30 min or less", p.blueApron && "Blue Apron", p.type].filter(Boolean).join(": ") || (p.q ? "Results" : "All recipes")}</h2>
+        {focused && !weeks.some((w) => w.when === "now") && <p>No Blue Apron recipes this week.</p>}
+        {p.recipes.length && p.terms > 1
+          ? Array.from({ length: p.terms }, (_, i) => p.terms - i).map((n) => ({ n, items: p.recipes.filter((r) => r.score === n) })).filter((g) => g.items.length)
+            .map((g) => <><h3 class="week">{g.n === p.terms ? `Has all ${p.terms}` : `Has ${g.n} of ${p.terms}`}</h3><Cards recipes={g.items} zone={p.zone} /></>)
+          : p.recipes.length && sort === "week"
+          ? visible.map((w) => <><h3 class="week">{w.label}</h3><Week recipes={w.items} zone={p.zone} open={!focused} /></>)
+          : p.recipes.length && sort === "type" && !p.type
+          ? TYPES.map((t) => ({ t, items: p.recipes.filter((r) => r.type === t) })).filter((g) => g.items.length)
+            .map((g) => <><h3 class="week">{g.t}</h3><Cards recipes={g.items} zone={p.zone} /></>)
+          : p.recipes.length ? <Cards recipes={p.recipes} zone={p.zone} /> : <p>{p.favorites && !p.q ? "No favorites here yet. Tap the heart on a recipe to keep it." : p.q || p.type || p.quick || p.blueApron ? "No recipes match." : "Blue Apron recipes are in their own tab. Tap the heart on one to list it here too."} {(p.q || p.type || p.quick || p.favorites || p.blueApron) && <a href="/">Show all</a>}</p>}
+        {focused && (
+          <p class="actions">
+            {([["upcoming", "upcoming weeks"], ["older", "older recipes"]] as const).filter(([key]) => weeks.some((w) => w.when === key)).map(([key, label]) => (
+              <a class="button plain" href={link({ show: p.show === key ? "" : key })}>{p.show === key ? `Hide ${label}` : label[0].toUpperCase() + label.slice(1)}</a>
+            ))}
+          </p>
+        )}
+      </section>
+    </Layout>
+  );
+}
+
+const NOTICES: Record<string, string> = {
+  added: "Recipe added. Check the type and steps, and edit anything that’s off.",
+  again: "You already had this recipe, so it wasn’t added twice. Its date is now today, and any changes you’ve made are kept.",
+  saved: "Changes saved.",
+  noted: "Note saved.",
+  versioned: "New version saved. The earlier one is kept, and you can flip back to it above.",
+  restored: "This is the current version again. The one it replaced is kept as an earlier version.",
+  refreshed: "Updated from the website. The one you had is kept, and you can flip back to it above.",
+  photos: "Step photos added. Nothing else changed.",
+  current: "Nothing to update: the website has the same recipe.",
+  listed: "Added to your shopping list.",
+  swapped: "Ingredient change saved. The original is crossed out.",
+  cooked: "Counted as cooked.",
+  uncooked: "Not counted any more.",
+  unswapped: "The original ingredient is back.",
+};
+
+const changeText = (s: Swap) => `${s.replacement[0].toUpperCase()}${s.replacement.slice(1)} in place of ${s.original}.`;
+
+/** An earlier version of a recipe: `id` is empty for the current one. Oldest first. */
+export type Version = { id: string; replaced_at: number | null };
+
+/** What Blue Apron replaced is crossed out, with the new one after it. */
+const Changed = ({ text }: { text: string }) => (
+  <>{pieces(text).map((p) => (typeof p === "string" ? p : <><del>{p.original}</del> <ins>{p.now}</ins></>))}</>
+);
+
+/** `usual` is the variant the recipe is saved as: the one you ordered. */
+export function RecipePage({ recipe, usual, swaps, versions, version, convection, size, units, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; swaps: Swap[]; versions: Version[]; version: string; convection: boolean; size: string; units: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
+  const scaled = scaleRecipe(recipe, size);
+  const oven = usesOven(recipe.steps);
+  const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(recipe.steps) : recipe.steps }, swaps);
+  const variant = r.variant === usual ? "" : r.variant;
+  const at = versions.findIndex((v) => v.id === version);
+  const link = (size: string, units: string, v = version, way = variant) => {
+    const params = new URLSearchParams(Object.entries({ version: v, variant: v ? "" : way, size, units }).filter(([, v]) => v));
+    return `/r/${r.id}${params.size ? `?${params}` : ""}`;
+  };
+  // HomeView shows the name, so there it says which size it is.
+  const named = {
+    ...r,
+    title: [r.title, [variant && r.variants.find((v) => v.id === variant)?.name, size && SIZES[size].label].filter(Boolean).join(", ")].filter(Boolean).join(" (") + (variant || size ? ")" : ""),
+    description: [r.notes && `My notes: ${r.notes}`, ...swaps.map((s) => `${changeText(s)} ${s.note}`.trim()), r.description].filter(Boolean).join("\n\n"),
+    ingredients: r.ingredients.map(spokenIngredient),
+    steps: r.steps.map((s) => ({ ...s, text: onlyNew(s.text) })),
+  };
+  // Blue Apron gives active and total time, which are the same when nothing cooks unattended.
+  const allActive = !r.cook_minutes && r.prep_minutes === r.total_minutes;
+  const facts = [
+    r.servings,
+    r.prep_minutes && !allActive && `${duration(r.prep_minutes)} ${r.source_url.startsWith("https://www.blueapron.com/") ? "active" : "prep"}`,
+    r.cook_minutes && `${duration(r.cook_minutes)} cooking`,
+    r.total_minutes && `${duration(r.total_minutes)} total`,
+  ].filter(Boolean);
+  return (
+    // The JSON-LD is in the page as sent, not added by a script: that's what HomeView is known to read.
+    <Layout title={r.title} head={<script type="application/ld+json">{raw(toJsonLd(named))}</script>}>
+      {from && NOTICES[from] && <p class="notice" role="status">{NOTICES[from]}</p>}
+      {versions.length > 1 && (
+        <nav class="versions" aria-label="Versions">
+          {at > 0 ? <a href={link(size, units, versions[at - 1].id)}>‹ Older</a> : <span class="soft">‹ Older</span>}
+          <strong>Version {at + 1} of {versions.length}{at === versions.length - 1 ? " (current)" : ""}</strong>
+          {at < versions.length - 1 ? <a href={link(size, units, versions[at + 1].id)}>Newer ›</a> : <span class="soft">Newer ›</span>}
+          {version && (
+            <form method="post" action={`/r/${r.id}/restore`}><input type="hidden" name="version" value={version} /><button class="plain">Use this version</button></form>
+          )}
+        </nav>
+      )}
+      {/* public/app.js counts it as cooked when this opens on HomeView, but not straight after you've taken that back. */}
+      <article data-cook={from === "uncooked" ? undefined : `/r/${r.id}/cooked`}>
+        <div class="intro">
+          {r.image && <img src={r.image} alt="" />}
+          <div>
+            <div class="title"><h1>{r.title}</h1><div class="title-buttons"><CopyName recipe={r} /><Favorite recipe={r} /></div></div>
+            {facts.length > 0 && <p class="facts">{facts.map((f) => <span>{f}</span>)}</p>}
+            {r.description && <p class="description">{r.description}</p>}
+            <p class="actions">
+              <a href={`/?type=${encodeURIComponent(r.type)}`}>{r.type}</a>
+              {r.source_url && <a href={r.source_url} rel="noreferrer">{host(r.source_url)}</a>}
+              <a href={`/r/${r.id}/edit`}>Edit</a>
+              <span class="soft"><Added recipe={r} zone={zone} />{deliveries.length > 0 && `. Delivery: ${deliveries.map((d) => deliveryDay(d)).join("; ")}`}</span>
+            </p>
+            {r.notes && <p class="note"><strong>My notes:</strong> {r.notes}</p>}
+            {swaps.map((s) => (
+              <form method="post" action={`/r/${r.id}/unswap`} class="note">
+                <strong>Changed by Blue Apron:</strong> {changeText(s)}{s.note && ` ${s.note}`}
+                <input type="hidden" name="swap" value={String(s.id)} /><input type="hidden" name="back" value={link(size, units)} />
+                {" "}<button class="undo">Undo</button>
+              </form>
+            ))}
+            <form method="post" action={`/r/${r.id}/cooked`} class="actions">
+              <input type="hidden" name="back" value={link(size, units)} />
+              {cooked.times > 0 && <span>{times(cooked.times)}, last <Day time={cooked.last!} zone={zone} /></span>}
+              {!cooked.just && <button class="plain">Mark cooked</button>}
+              {cooked.times > 0 && <button class="undo" name="undo" value="1">Undo last</button>}
+            </form>
+            {onList ? <p><a href="/shopping">On your shopping list</a></p> : (
+              <form method="post" action="/shopping/add">
+                <input type="hidden" name="id" value={r.id} /><input type="hidden" name="size" value={size} /><input type="hidden" name="variant" value={variant} /><input type="hidden" name="back" value={link(size, units)} />
+                <button class="plain">Add to shopping list</button>
+              </form>
+            )}
+            <p class="tip">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked.</p>
+          </div>
+        </div>
+        {r.variants.length > 0 && (
+          <nav class="types" aria-label="Ways to make it">
+            {r.variants.map((v) => <a href={link(size, units, "", v.id === usual ? "" : v.id)} aria-current={v.id === r.variant ? "true" : undefined}>{v.name}{v.id === usual && deliveries.length > 0 && " (ordered)"}</a>)}
+          </nav>
+        )}
+        <div class="method">
+          <section>
+            <div class="sizes">
+              <h2>Ingredients</h2>
+              <nav class="types" aria-label="Size">
+                {Object.entries(SIZES).map(([key, s]) => <a href={link(key, units)} aria-current={key === size ? "true" : undefined}>{s.label}</a>)}
+              </nav>
+              {unitsMatter(scaled) && (
+                <nav class="types" aria-label="Measurements">
+                  {Object.entries(UNITS).map(([key, label]) => <a href={link(size, key)} aria-current={key === units ? "true" : undefined}>{label}</a>)}
+                </nav>
+              )}
+            </div>
+            {size && <p class="tip">Only these amounts and the servings are {size === "half" ? "halved" : "doubled"}. Amounts in the steps, pan sizes and cooking times are for the original recipe.</p>}
+            <ul class="ingredients">{r.ingredients.map((i) => <li><Changed text={i} /></li>)}</ul>
+          </section>
+          <section>
+            <div class="sizes">
+              <h2>Steps</h2>
+              {oven && (
+                <form method="post" action="/convection" class="types">
+                  <input type="hidden" name="on" value={convection ? "0" : "1"} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={link(size, units)} />
+                  <button class="pill" aria-pressed={convection ? "true" : "false"}>Convection</button>
+                </form>
+              )}
+            </div>
+            {oven && convection && <p class="tip">Oven temperatures are 25°F (about 15°C) lower than the original. Times are the same, so start checking a little early.</p>}
+            <ol class="steps">
+              {r.steps.map((s) => <li>{s.image ? <div class="step"><div>{s.title && <h3>{s.title}</h3>}<Changed text={s.text} /></div><img src={s.image} alt="" loading="lazy" /></div> : <>{s.title && <h3>{s.title}</h3>}<Changed text={s.text} /></>}</li>)}
+            </ol>
+          </section>
+        </div>
+        <form method="post" action={`/r/${r.id}/notes`} class="edit" id="notes">
+          <h2>My notes</h2>
+          <input type="hidden" name="back" value={link(size, units)} />
+          <textarea name="notes" rows={3} maxlength={4000} aria-label="My notes" placeholder="What you changed, or would change next time">{r.notes}</textarea>
+          <p class="actions"><button>Save note</button></p>
+        </form>
+        <details>
+          <summary>Paste a new version</summary>
+          <form method="post" action={`/r/${r.id}/version`} class="edit">
+            <textarea name="text" rows={7} required aria-label="New version" placeholder="Paste the whole new recipe. This one is kept as an earlier version."></textarea>
+            <p class="actions"><button>Read new version</button></p>
+          </form>
+        </details>
+        {/* Blue Apron turns servers away, so there the bookmark is what updates a recipe. */}
+        {r.source_url && !version && !/^https:\/\/www\.blueapron\.com\//.test(r.source_url) && (
+          <form method="post" action={`/r/${r.id}/refresh`} class="refresh">
+            <button class="plain">Update from {host(r.source_url)}</button>
+            <p class="tip">Gets the recipe as it is on the website now. This one is kept as an earlier version.</p>
+          </form>
+        )}
+      </article>
+    </Layout>
+  );
+}
+
+/** A saved recipe with the same name as a pasted one. */
+export type Same = { id: string; title: string; created_at: number };
+
+/** Edits a saved recipe, or starts a new one, from a draft if there is one. `text` is what the draft was read from. */
+export function EditPage({ recipe, draft, same = [], text, zone = "UTC" }: { recipe?: Saved; draft?: Recipe; same?: Same[]; text?: string; zone?: string }) {
+  // With both, the draft is a new version of the recipe.
+  const r = draft ?? recipe;
+  const missing = draft && [!draft.title && "a title", !draft.ingredients.length && "ingredients", !draft.steps.length && "steps"].filter(Boolean);
+  const Field = (p: { name: keyof Recipe; label: string; type?: string; required?: boolean }) => (
+    <label>{p.label}<input name={p.name} type={p.type ?? "text"} min={p.type === "number" ? "0" : undefined} required={p.required} value={r ? String(r[p.name] ?? "") : ""} /></label>
+  );
+  return (
+    <Layout title={recipe ? `${draft ? "New version of" : "Edit"} ${recipe.title}` : "New recipe"}>
+      <h1>{recipe ? (draft ? `New version of ${recipe.title}` : "Edit recipe") : "New recipe"}</h1>
+      {missing && (
+        <p class="notice" role="status">
+          {missing.length ? `Couldn’t find ${missing.join(" or ")} in that text. Fill in what’s missing, then save.` : "Not saved yet. Check that everything landed in the right place, then save."}
+        </p>
+      )}
+      {same.length > 0 && (
+        <section class="same">
+          <p><strong>You already have {same.length === 1 ? "this recipe" : "recipes with this name"}.</strong> Make this a new version to keep both together, or save it below as a separate recipe.</p>
+          {same.map((s) => (
+            <form method="post" action={`/r/${s.id}/version`}>
+              <input type="hidden" name="text" value={text} />
+              <a href={`/r/${s.id}`}>{s.title}</a> <span class="soft">Added <Day time={s.created_at} zone={zone} /></span>
+              <button class="plain">Make it a new version</button>
+            </form>
+          ))}
+        </section>
+      )}
+      <form method="post" action={recipe ? `/r/${recipe.id}/edit` : "/new"} class="edit">
+        {recipe && draft && <input type="hidden" name="keep" value="1" />}
+        <Field name="title" label="Title" required />
+        <div class="row">
+          <label>Type<select name="type">{TYPES.map((t) => <option selected={t === (r?.type ?? "Main")}>{t}</option>)}</select></label>
+          <Field name="servings" label="Servings" />
+        </div>
+        <div class="row">
+          <Field name="prep_minutes" label="Prep (minutes)" type="number" />
+          <Field name="cook_minutes" label="Cooking (minutes)" type="number" />
+          <Field name="total_minutes" label="Total (minutes)" type="number" />
+        </div>
+        <label>Ingredients<small>One per line</small><textarea name="ingredients" rows={10} required>{r?.ingredients.join("\n")}</textarea></label>
+        <label>
+          Steps
+          <small>One per line. Start a line with # to give the next step a heading. Write times out, like “simmer for 10 minutes”, and HomeView offers a timer. Long steps are split up for you.{recipe?.steps.some((s) => s.image) && " Photos stay with their steps unless you rewrite them."}</small>
+          <textarea name="steps" rows={14} required>{r && stepsToText(r.steps)}</textarea>
+        </label>
+        <label>Description<textarea name="description" rows={3}>{r?.description}</textarea></label>
+        <Field name="image" label="Photo address" type="url" />
+        <Field name="source_url" label="Source address" type="url" />
+        <p class="actions"><button>Save recipe</button><a href={recipe ? `/r/${recipe.id}?from=edit` : "/"}>Cancel</a></p>
+      </form>
+      {recipe && !draft && (
+        <form method="post" action={`/r/${recipe.id}/delete`} data-confirm={`Delete “${recipe.title}”? This can’t be undone.`}>
+          <button class="danger">Delete recipe</button>
+        </form>
+      )}
+    </Layout>
+  );
+}
+
+export const AddPage = ({ origin, address, error }: { origin: string; address?: string; error?: string }) => (
+  <Layout title="Add recipe">
+    <h1>Add recipe</h1>
+    {error && <p class="notice error" role="alert">{error}</p>}
+    <form method="post" action="/add/preview" id="from-bookmark" hidden><input type="hidden" name="page" /></form>
+    <form method="post" action="/add" class="search">
+      <input name="url" inputmode="url" autocapitalize="off" autocomplete="off" required value={address} placeholder="Paste a recipe’s web address" aria-label="Recipe web address" />
+      <button>Import</button>
+    </form>
+    <h2>Paste a recipe as text</h2>
+    <form method="post" action="/add/text" class="edit">
+      <textarea name="text" rows={7} required aria-label="Recipe text" placeholder="Paste a whole recipe, such as one from ChatGPT or Claude, or an email from Blue Apron about a changed ingredient"></textarea>
+      <p class="actions"><button>Read recipe</button><a href="/new">Type one in instead</a></p>
+    </form>
+    <h2>Blue Apron and other protected sites</h2>
+    <p>Some sites only show their pages to a person’s browser. For those, use this bookmark while you’re looking at the recipe.</p>
+    <p>On <a href="https://www.blueapron.com/orders">Blue Apron’s orders page</a>, it can add a whole delivery, or all the upcoming ones. Use it again after you change an order: new recipes are added, and it offers to remove the ones you’re no longer getting.</p>
+    <p class="actions">
+      <a class="button" href={bookmark(origin)} data-bookmark>Save Recipe</a>
+      <button type="button" class="plain" data-copy={bookmark(origin)}>Copy bookmark address</button>
+    </p>
+    <p><strong>On a Mac:</strong> drag Save Recipe to Safari’s Favorites bar.</p>
+    <h3>On an iPhone</h3>
+    <ol>
+      <li>In Settings, open Apps, then Shortcuts, then Advanced, and turn on Allow Running Scripts.</li>
+      <li><a href="/save-recipe.shortcut">Download the Save Recipe shortcut</a>, open it from Safari’s downloads or the Files app, and tap Add Shortcut.</li>
+      <li>On a recipe’s page in Safari, tap Share, then View More, then Save Recipe.</li>
+    </ol>
+    <p>For a whole Blue Apron order, use the bookmark instead. If your Mac shares its bookmarks through iCloud, it’s in Safari on your iPhone too.</p>
+  </Layout>
+);
+
+const deliveryDay = (date: string, weekday?: "long") =>
+  new Date(date).toLocaleDateString("en-US", { weekday, month: "short", day: "numeric", year: weekday ? undefined : "numeric", timeZone: "UTC" });
+
+/** `existing` is a recipe you have; `done` means it's already saved with this delivery. */
+export type Found = { pick: string; recipe: Recipe; existing?: { created_at: number }; done?: boolean };
+
+/**
+ * Asks before saving what the bookmark sent. `page` is that data, passed along unchanged. `newer`
+ * means there's one recipe, you have it, and the website's is different now.
+ */
+export function ConfirmPage({ groups, newer, photos, gone, changes, missing, page, zone }: {
+  groups: { date?: string; found: Found[] }[]; newer: boolean; photos: number; gone: Gone[]; changes: VariantChange[]; missing: string[]; page: string; zone: string;
+}) {
+  const all = groups.flatMap((g) => g.found);
+  const one = all.length === 1 && !gone.length && !changes.length;
+  // Bakery items and drinks come with a "recipe" that only says to eat them.
+  const premade = (r: Recipe) => !one && r.ingredients.length < 2;
+  const fresh = all.filter((f) => !f.done && !premade(f.recipe));
+  const orders = Boolean(groups[0].date);
+  const nothing = !fresh.length && !gone.length && !changes.length;
+  const mine = Boolean(one && all[0].existing && !orders);
+  const title = nothing ? (photos ? "Add step photos?" : "These orders are up to date") : one ? (mine ? `You already have ${all[0].recipe.title}` : `Add ${all[0].recipe.title}?`) : gone.length || (changes.length && !fresh.length) ? "Update your recipes?" : `Add ${fresh.length === all.length ? `these ${all.length}` : fresh.length} recipe${fresh.length === 1 ? "" : "s"}?`;
+  return (
+    <Layout title={title}>
+      <h1>{title}</h1>
+      {missing.length > 0 && <p class="notice" role="status">Couldn’t read {missing.join(", ")}. Nothing already saved is affected. Try again later, or add {missing.length === 1 ? "it" : "them"} from the recipe’s own page.</p>}
+      {photos > 0 && <p>{mine ? "The website has photos of its steps, which yours doesn’t show yet." : `Photos of the steps will be added to ${photos === 1 ? "a recipe" : `${photos} recipes`} you already have.`} Adding them changes nothing else.</p>}
+      <form method="post" action="/add/page">
+        <input type="hidden" name="page" value={page} />
+        {gone.length > 0 && (
+          <section>
+            <h2>No longer ordered</h2>
+            <ul class="found">
+              {gone.map((g) => (
+                <li>
+                  <label>
+                    <input type="checkbox" name="drop" value={g.key} checked={g.ticked} />
+                    {g.row.image && <img src={g.row.image} alt="" />}
+                    <span>
+                      <strong>{g.row.title}</strong>
+                      <small>{deliveryDay(g.date, "long")}. {g.deletes ? "Will be removed from your recipes." : "Leaves this delivery, but you keep the recipe."}</small>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {changes.length > 0 && (
+          <section>
+            <h2>Ways to make it</h2>
+            <p>These get buttons for the other ways they can be ordered.</p>
+            <ul>
+              {changes.map(({ recipe: r, switches, edited }) => (
+                <li>{r.title}: {r.variants.find((v) => v.id === r.variant)!.name} is on order{switches && `, so the recipe changes to that${edited ? ". The current one is kept as an earlier version" : ""}`}.</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {groups.map((g) => (
+          <section>
+            {g.date && <h2>{deliveryDay(g.date, "long")}</h2>}
+            <ul class="found">
+              {g.found.map(({ pick, recipe: r, existing, done }) => {
+                return (
+                  <li>
+                    <label>
+                      {done ? <span class="done" aria-hidden="true">✓</span>
+                        : <input type={one ? "hidden" : "checkbox"} name="pick" value={pick} checked={one ? undefined : !premade(r)} />}
+                      {r.image && <img src={r.image} alt="" />}
+                      <span>
+                        <strong>{r.title}</strong>
+                        <small>{done ? "Already added" : premade(r) ? "Looks ready-made, so it’s left out" : `${r.ingredients.length} ingredients, ${r.steps.length} steps`}</small>
+                        {existing && !done && <small>You have this one, added <Day time={existing.created_at} zone={zone} />. It won’t be saved twice.</small>}
+                        {newer && <small>The website’s recipe is different from yours. If you update, yours is kept as an earlier version.</small>}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        <p class="actions">
+          {/* Even with nothing to add, a delivery's date may have moved. */}
+          {mine && photos > 0 && <button name="photos" value="1">Add step photos</button>}
+          <button autofocus={one && !photos} class={mine && photos > 0 ? "plain" : undefined}>{nothing ? (photos ? "Add photos" : "Done") : gone.length || (changes.length && !fresh.length) ? "Update recipes" : one ? (newer ? "Keep mine" : mine ? "Add it again" : "Add recipe") : "Add recipes"}</button>
+          {newer && <button name="update" value="1" class="plain">Update from the website</button>}
+          <a href={orders ? "https://www.blueapron.com/orders" : all[0].recipe.source_url}>Go back</a>
+        </p>
+      </form>
+    </Layout>
+  );
+}
+
+export type Mail = { id: number; received_at: number; subject: string; text: string; result: string };
+
+export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessions: Session[]; address: string; mail: Mail[]; current: string; zone: string }) => (
+  <Layout title="Devices">
+    <h1>Signed-in devices</h1>
+    <p>A device stays signed in unless it goes unused for about a year.</p>
+    <ul class="devices">
+      {sessions.map((s) => (
+        <li>
+          <span><strong>{s.device}{s.id === current && " (this one)"}</strong><small>Signed in <Day time={s.created_at} zone={zone} />, last used <Day time={s.last_seen_at} zone={zone} /></small></span>
+          <form method="post" action="/devices/sign-out"><input type="hidden" name="id" value={s.id} /><button class="plain">Sign out</button></form>
+        </li>
+      ))}
+    </ul>
+    <p class="tip" data-screen hidden></p>
+    {address && (
+      <>
+        <h2 id="mail">Emails about changed ingredients</h2>
+        <p>Forward Blue Apron’s emails to <strong>{address}</strong> and the recipe is updated. Only the latest 20 are kept.</p>
+        {mail.map((m) => (
+          <details class="mail">
+            <summary>{m.subject || "No subject"}<small><Day time={m.received_at} zone={zone} />, {m.result === "waiting" ? "its recipe isn’t saved yet" : m.result ? "recipe updated" : "no ingredient change found"}</small></summary>
+            <p class="text">{m.text}</p>
+            {m.result && m.result !== "waiting" && <p><a href={`/r/${m.result}`}>Open the recipe</a></p>}
+          </details>
+        ))}
+      </>
+    )}
+    <h2>Backup</h2>
+    <p>Saves every recipe, note and delivery to one file. Photos stay on the sites they came from.</p>
+    <p><a class="button" href="/backup" download>Download all recipes</a></p>
+  </Layout>
+);
+
+export type Shopping = { id: string; title: string; size: string; chosen: string };
+
+export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items: Item[]; all: { id: string; title: string }[] }) => (
+  <Layout title="Shopping list">
+    <h1>Shopping list</h1>
+    {items.length > 0 && (
+      <>
+        <ul class="shopping">
+          {items.map((i) => (
+            <li><label><input type="checkbox" data-item={i.text} /><span>{i.text}{chosen.length > 1 && <small>{i.from.join(", ")}</small>}</span></label></li>
+          ))}
+        </ul>
+        <p class="actions">
+          <button type="button" class="plain" data-copy={items.map((i) => i.text).join("\n")}>Copy list</button>
+          <span class="soft">Check anything you already have. Similar items next to each other may be the same thing.</span>
+        </p>
+        <h2>Recipes</h2>
+        <ul class="devices">
+          {chosen.map((r) => (
+            <li>
+              <a href={`/r/${r.id}${r.size || r.chosen ? `?${new URLSearchParams(Object.entries({ size: r.size, variant: r.chosen }).filter(([, v]) => v))}` : ""}`}>{r.title}</a>
+              <form method="post" action="/shopping/add" class="row">
+                <input type="hidden" name="id" value={r.id} /><input type="hidden" name="variant" value={r.chosen} />
+                <select name="size" aria-label={`Size of ${r.title}`} data-submit>{Object.entries(SIZES).map(([key, s]) => <option value={key} selected={key === r.size}>{s.label}</option>)}</select>
+              </form>
+              <form method="post" action="/shopping/remove"><input type="hidden" name="id" value={r.id} /><button class="plain">Remove</button></form>
+            </li>
+          ))}
+        </ul>
+        <form method="post" action="/shopping/choose" data-confirm="Clear the whole list?"><button class="plain">Clear list</button></form>
+      </>
+    )}
+    {!items.length && <p>Choose what you’re making, and everything you need is added up here.</p>}
+    <details open={!items.length}>
+      <summary>Choose recipes</summary>
+      <form method="post" action="/shopping/choose">
+        <ul class="found">
+          {all.map((r) => <li><label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><span>{r.title}</span></label></li>)}
+        </ul>
+        <button>Update list</button>
+      </form>
+    </details>
+  </Layout>
+);

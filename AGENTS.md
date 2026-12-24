@@ -1,0 +1,81 @@
+# Notes for agents
+
+Read `README.md` first: it says what the site does and why. This file is what's easy to break.
+
+## What it is
+
+A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JSX) with a D1 database. There's no client framework and no build step beyond Wrangler's. `public/app.js` is plain JavaScript, and pages should stay usable without it.
+
+| Where | What |
+| --- | --- |
+| `src/index.tsx` | Routes, security headers, the `email` handler |
+| `src/pages.tsx` | Every page's HTML |
+| `src/auth.ts` | Cloudflare Access check, session cookie |
+| `src/recipe.ts` | Importing schema.org recipes, and the JSON-LD that HomeView reads |
+| `src/bookmark.ts` | The script that runs on other sites, for the bookmark and the iPhone shortcut |
+| `src/deliveries.ts`, `src/variants.ts`, `src/swaps.ts`, `src/weeks.ts` | Blue Apron |
+| `migrations/` | The database |
+| `site.json`, `scripts/site.ts`, `scripts/config.ts` | One site's own values, and how they get into the deployed config |
+
+## Checks
+
+Run all of these before calling a change done:
+
+    npm run typecheck
+    npm test
+    npm run dev               # in another terminal
+    node test/smoke.mjs       # needs the dev server
+
+The smoke test signs in, imports, edits and deletes against the local database. Add to it when you add a route, including its lists of paths that must refuse signed-out visitors.
+
+## Don't weaken
+
+- **Everything after `/login` needs a session.** The middleware in `src/index.tsx` covers every route registered after it, so add routes below it.
+- **Writes check the `Origin` header.** Never change anything on a GET, apart from the use count.
+- **The Content-Security-Policy allows no inline scripts or styles.** Put them in `public/app.js` and `public/style.css`.
+- **Recipe text comes from strangers' websites.** JSX escapes it. The only recipe text that goes through `raw()` is the JSON-LD, where `toJsonLd` escapes `<`.
+- **`DEV_LOGIN` skips signing in.** It belongs only in `.dev.vars`, never in `wrangler.jsonc` or a secret.
+- Files in `public/` are served to anyone, signed in or not. Put nothing private there.
+
+## One site's values
+
+- The code is shared, so nothing in git may name a particular site: no address, account or database id, or email. Those go in `site.json`, which git ignores, and `test/site.test.ts` fails if they turn up elsewhere. Use `example.com` in tests and docs.
+- `wrangler.jsonc` is the config to edit. Its `SITE_` places are filled in to make `wrangler.site.jsonc`, which is made afresh each time.
+- Deploy with `npm run deploy`, not `wrangler deploy`, which would send the unfilled config. Run other remote Wrangler commands through `npm run wrangler --`.
+
+## Database
+
+- Never edit a migration that's been applied. Add a numbered one, and apply it remotely (`npm run db:migrate:remote`) before deploying code that needs it.
+- Cloudflare's free plan allows 50 D1 queries per request, so don't query in a loop. Use one statement or `batch`.
+- A recipe's `source_url` is its identity. Adding one that's already there updates its date and count, and must not overwrite the owner's edits.
+
+## HomeView
+
+- It reads the JSON-LD in the HTML as sent, so don't add that with a script.
+- Its user agent says iPhone. `public/app.js` recognizes it by screen size: Apple lists 1088 × 1088 pixels, taken as 544 points, under the shortest iPhone's 568. The Devices page shows what a device reports.
+- Leave out `prepTime` when there's no cooking time. Blue Apron's "active" time includes cooking, so passing it on as prep counts it twice.
+
+## The bookmark script
+
+- It's kept as text in `src/bookmark.ts` because the bundler would add helpers that don't exist on other sites. It must work alone, with no imports.
+- `fill` swaps in the words LEAVE, OFFER, STAY (once each) and ORIGIN, so don't use those words for anything else in it.
+- Blue Apron's orders page has no recipe links. The script reads the page's React data (`__reactFiber…`, `upcomingOrder`) and builds each address from the name and subtitle. If they redesign the page, this breaks first.
+- It must only read Blue Apron's pages. Never have it click their buttons or change an order.
+- Whoever uses it has to replace their bookmark or shortcut after a change. Say so.
+
+## The iPhone shortcut
+
+`scripts/shortcut.ts` writes Apple's undocumented format, and mistakes in it are silent: iOS 27 drops a value it doesn't like, and the step then shows up blank. Learned by testing:
+
+- An If step's "contains" loses its text. "Has any value" survives, but counts empty text as a value.
+- Text inputs need the `WFTextTokenString` form. Plain strings and `WFTextTokenAttachment` came through empty in "Get URLs", and plain strings did in "Text". The JavaScript step does take a plain string.
+- Without the last Nothing step, the iPhone may ask whether the shortcut may output the address.
+- A shortcut's JavaScript appears not to see what a page's own scripts attach to its elements. On the orders page it therefore adds a `<script>` to the page.
+- `completion` must be called exactly once.
+
+After changing it, import it on an iPhone or simulator, look at every step for blanks, and run it on a recipe page and on the orders page.
+
+## Style
+
+- Plain words in the interface, and small functions. Comments say why, not what.
+- Work out sizes, units, convection and swaps as a page is shown. Never save the result over the recipe.

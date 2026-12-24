@@ -1,0 +1,25 @@
+{
+  "name": "recipe-site",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply recipes --local && wrangler dev",
+    "deploy": "npm run wrangler -- deploy",
+    "typecheck": "tsc --noEmit",
+    "shortcut": "node scripts/shortcut.ts",
+    "test": "node --test test/*.test.ts",
+    "db:migrate:remote": "npm run wrangler -- d1 migrations apply recipes --remote",
+    "wrangler": "node scripts/config.ts && wrangler --config wrangler.site.jsonc"
+  },
+  "dependencies": {
+    "hono": "^5.0.5",
+    "jose": "^6.3.1",
+    "postal-mime": "^4.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

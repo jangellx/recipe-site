@@ -1,0 +1,154 @@
+// Reads a recipe out of pasted text: what an LLM writes (Markdown or plain), or copied notes.
+// It's a best guess that opens in the edit form, so anything it isn't sure of is kept, not dropped.
+import { cleanSourceUrl, guessType, importRecipe, ldJsonFromHtml, tidyIngredient, type Recipe, type Step } from "./recipe.ts";
+
+type Section = "intro" | "ingredients" | "steps" | "notes";
+
+const HEADS: [Section, RegExp][] = [
+  ["ingredients", /^(ingredients?|what you(['’]ll| will)? need|shopping list)\b/i],
+  ["steps", /^(instructions|directions|method|steps|preparation|procedure|how to (make|cook|prepare)|(cooking|step[- ]by[- ]step) (instructions|directions|steps|method))\b/i],
+  ["notes", /^((chef['’]s |cook['’]s |recipe |pro |helpful |serving |storage |optional )?(notes?|tips?|suggestions?|variations?|substitutions?|storage)|nutrition(al)?|equipment|tools|make[- ]ahead|to serve|leftovers)\b/i],
+];
+
+// What a chat assistant says around the recipe.
+const CHAT = /^(sure|absolutely|of course|certainly|great|here(['’]s| is| are))\b|\b(would you like|let me know|want me to|do you want|if you(['’]d| would) like,? i)\b/i;
+
+const plain = (s: string) => s
+  .replace(/!?\[([^\]]+)\]\([^)]*\)/g, "$1")
+  .replace(/\*\*(.+?)\*\*|__(.+?)__/g, "$1$2")
+  .replace(/(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])|(?<!\w)_([^_]+)_(?!\w)/g, "$1$2")
+  .replace(/`([^`]*)`/g, "$1")
+  .replace(/\\([*_#\-.])/g, "$1")
+  .replace(/\s+/g, " ")
+  .trim();
+
+const FRACTIONS: Record<string, number> = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
+
+function amount(s: string): number {
+  const mixed = s.match(/^(\d+)\s+(\d+\/\d+)$/);
+  if (mixed) return Number(mixed[1]) + amount(mixed[2]);
+  const [, whole, over, glyph] = s.match(/^(\d+(?:\.\d+)?)?(?:\/(\d+))?\s*([½¼¾⅓⅔])?$/) ?? [];
+  return (over ? Number(whole) / Number(over) : Number(whole ?? 0)) + (FRACTIONS[glyph] ?? 0);
+}
+
+/** "1 hour 20 minutes" is 80; for a range such as "30–40 min", the longer time. */
+export function readMinutes(s: string): number | null {
+  let total = 0;
+  const number = "\\d+\\s+\\d+\\/\\d+|\\d+(?:\\.\\d+|\\/\\d+)?\\s*[½¼¾⅓⅔]?|[½¼¾⅓⅔]";
+  for (const [, from, to, unit] of s.matchAll(new RegExp(`(${number})(?:\\s*(?:-|–|—|to)\\s*(${number}))?\\s*(d(?:ays?)?|h(?:ou)?rs?|h|m(?:in(?:ute)?s?)?)\\b`, "gi"))) {
+    total += amount((to ?? from).trim()) * (/^d/i.test(unit) ? 1440 : /^h/i.test(unit) ? 60 : 1);
+  }
+  return Math.round(total) || null;
+}
+
+/** Takes "Prep Time: 15 min | Serves 4" into the recipe. False if any part is something else. */
+function readFacts(line: string, r: Recipe): boolean {
+  const found: Partial<Recipe> = {};
+  let category = "";
+  for (const part of line.split(/\s*[|•·;]\s*/).filter(Boolean)) {
+    const time = part.match(/^(prep(?:aration)?|active|hands[- ]on|cook(?:ing)?|bak(?:e|ing)|total)(?:\s+time)?\s*[:–—-]\s*(.+)$/i)
+      ?? part.match(/^(prep(?:aration)?|active|cook(?:ing)?|bak(?:e|ing)|total) time\s+(.+)$/i);
+    const servings = part.match(/^(?:servings?|serves|yields?|makes|portions?)(?:\s+size)?\s*:?\s*(.*\d.*)$/i);
+    const type = part.match(/^(?:course|category|type|meal type)\s*:\s*(.+)$/i);
+    const source = part.match(/^(?:source|adapted from|from|original recipe)\s*:?\s*(https?:\/\/\S+)$/i);
+    const minutes = time && readMinutes(time[2]);
+    if (time && minutes) {
+      found[/^(prep|active|hands)/i.test(time[1]) ? "prep_minutes" : /^total/i.test(time[1]) ? "total_minutes" : "cook_minutes"] = minutes;
+    } else if (servings && servings[1].length < 60) {
+      found.servings = /^\d+(\s*(-|–|—|to)\s*\d+)?$/.test(servings[1]) ? `${servings[1]} serving${servings[1] === "1" ? "" : "s"}` : servings[1];
+    } else if (type) category = type[1];
+    else if (source) found.source_url = cleanSourceUrl(source[1]);
+    else if (!/^(cuisine|difficulty|skill level)\s*:/i.test(part)) return false;
+  }
+  Object.assign(r, found);
+  if (category) r.type = guessType(category, "");
+  return true;
+}
+
+export function recipeFromText(input: string): Recipe {
+  const text = input.replace(/\r\n?/g, "\n");
+  // Some assistants answer with recipe data rather than prose.
+  const json = [...ldJsonFromHtml(text), ...[...text.matchAll(/```\w*\n([\s\S]*?)```/g)].map((m) => m[1]), text].filter((s) => /^\s*[{[]/.test(s));
+  const data = importRecipe(json, "");
+  if (data) return data;
+
+  const r: Recipe = {
+    title: "", description: "", image: "", source_url: "", type: "", servings: "",
+    prep_minutes: null, cook_minutes: null, total_minutes: null, ingredients: [], steps: [],
+  };
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l && !/^```/.test(l));
+  // With a # heading above the ingredients, that's the title, and lines before it are chat.
+  const firstHead = lines.findIndex((l) => HEADS.some(([, words]) => words.test(l.replace(/^[^\p{L}]+/u, ""))));
+  const hasHeadingTitle = lines.slice(0, firstHead < 0 ? undefined : firstHead).some((l) => /^#+\s/.test(l));
+  const intro: string[] = [];
+  const notes: string[] = [];
+  let section: Section = "intro";
+  let group = ""; // "For the sauce", within the ingredients
+  let title = ""; // Heading waiting for its step
+  let numbered = false;
+
+  const add = (body: string, item: boolean, number: boolean) => {
+    if (section === "ingredients") {
+      r.ingredients.push(tidyIngredient(group ? `${body} (${group})` : body));
+    } else if (section === "steps") {
+      const last: Step | undefined = r.steps.at(-1);
+      // Under numbered steps, a line without a number carries on the step above.
+      if (last && numbered && !item && !title) last.text += ` ${body}`;
+      else {
+        const lead = body.match(/^([^.:!?]{3,60})[.:]\s+(.{15,})$/);
+        // "**Sear the chicken:** Heat the oil…"
+        r.steps.push(lead && !title && leadIsBold ? { title: lead[1], text: lead[2] } : { title, text: body });
+        title = "";
+      }
+      numbered ||= number;
+    } else (section === "intro" ? intro : notes).push(body);
+  };
+  let leadIsBold = false;
+
+  for (const line of lines) {
+    if (/^([-*_=]\s*){3,}$/.test(line)) {
+      // A rule after the steps sets off closing remarks; the next heading says otherwise if not.
+      if (section === "steps" && r.steps.length) section = "notes";
+      continue;
+    }
+    const [, hashes, bullet, number, rest] = line.match(/^(#+\s*)?(?:((?:[-*–]\s+|[•▢☐◦]\s*)(?:\[[ x]?\]\s*)?)|(?:step\s*)?(\d+)\s*(?:[.):]|\s-)\s+)?(.*)$/i)!;
+    if (!rest && !number) continue;
+    const allBold = /^(\*\*|__)[^*_]+\1:?$/.test(rest);
+    leadIsBold = /^(\*\*|__)[^*_]+([.:]\1|\1:)/.test(rest);
+    const body = plain(rest).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
+    if (!body || CHAT.test(body) && !hashes && section !== "ingredients" && !number) continue;
+
+    const item = Boolean(bullet || number);
+    if (section !== "steps" && section !== "ingredients" && readFacts(body, r)) continue;
+
+    // "Ingredients", "Ingredients (serves 4):" or "Directions: Mix it all."
+    const [, name, inline] = body.match(/^([^:]{3,50}?):\s*(.+)$/) ?? [, body.replace(/:$/, "")];
+    const head = (hashes || !item) && name!.length <= 50 && (hashes || allBold || leadIsBold || inline || name!.split(" ").length <= 5 || /[:)]$/.test(body))
+      ? HEADS.find(([, words]) => words.test(name!)) : undefined;
+    if (head && !(inline && head[0] === "ingredients" && readFacts(body, r))) {
+      section = head[0];
+      group = title = "";
+      const extra = name!.match(/\((.+)\)$/);
+      if (extra) readFacts(extra[1], r);
+      if (section === "notes" && !/^(notes?|tips?)$/i.test(name!)) notes.push(inline ? body : `${name}:`);
+      else if (inline) add(inline, false, false);
+      continue;
+    }
+
+    const isHeading = Boolean(hashes) || allBold || (!item && /:$/.test(body) && body.length <= 60) || (section === "ingredients" && /:$/.test(body));
+    if (section === "intro" && !r.title && (hashes || !hasHeadingTitle)) {
+      r.title = body.replace(/^(recipe|title)\s*:\s*/i, "").replace(/:$/, "");
+    } else if (isHeading && section === "ingredients") {
+      const g = body.replace(/:$/, "").replace(/\s*ingredients$/i, "");
+      group = /^(main|optional)$/i.test(g) ? (/^o/i.test(g) ? "optional" : "") : /^for\b/i.test(g) ? g.replace(/^F/, "f") : `for the ${g.replace(/^the /i, "").toLowerCase()}`;
+    } else if (isHeading && section === "steps") {
+      title = body.replace(/^step\s*\d+\s*[:.–-]?\s*/i, "").replace(/:$/, "");
+      if (number) numbered = false; // The lines under "1. **Make the sauce**" are its steps.
+    } else if (!isHeading || section === "notes") add(body, item, Boolean(number));
+  }
+  if (title) r.steps.push({ title: "", text: title });
+
+  r.description = [intro.join(" "), notes.length ? `Notes:\n${notes.join("\n")}` : ""].filter(Boolean).join("\n\n");
+  r.type ||= guessType("", r.title);
+  return r;
+}
