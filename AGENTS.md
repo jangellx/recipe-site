@@ -14,6 +14,8 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/recipe.ts` | Importing schema.org recipes, and the JSON-LD that HomeView reads |
 | `src/bookmark.ts` | The script that runs on other sites, for the bookmark and the iPhone shortcut |
 | `src/deliveries.ts`, `src/variants.ts`, `src/swaps.ts`, `src/weeks.ts` | Blue Apron |
+| `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
+| `src/uploads.ts` | Photos you add yourself |
 | `migrations/` | The database |
 | `site.json`, `scripts/site.ts`, `scripts/config.ts` | One site's own values, and how they get into the deployed config |
 
@@ -49,6 +51,17 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - Cloudflare's free plan allows 50 D1 queries per request, so don't query in a loop. Use one statement or `batch`.
 - A recipe's `source_url` is its identity. Adding one that's already there updates its date and count, and must not overwrite the owner's edits.
 
+## Amounts in steps
+
+- A wrong amount is worse than none. When a step is unclear, `withAmounts` should leave it alone; add the case to `test/amounts.test.ts`.
+- After changing it, read what it does to every saved recipe and variant, at each size. Real wording varies more than the tests do.
+- Do it before `applySwaps`, which is always last.
+
+## Photos
+
+- `uploads` rows are found by their ID in `recipes` and `versions`. If photos are ever kept anywhere else, `tidyUploads` must look there too, or it will delete them.
+- Go by a file's contents, not the type the browser claims.
+
 ## HomeView
 
 - It reads the JSON-LD in the HTML as sent, so don't add that with a script.
@@ -78,4 +91,4 @@ After changing it, import it on an iPhone or simulator, look at every step for b
 ## Style
 
 - Plain words in the interface, and small functions. Comments say why, not what.
-- Work out sizes, units, convection and swaps as a page is shown. Never save the result over the recipe.
+- Work out sizes, units, amounts in steps, convection and swaps as a page is shown. Never save the result over the recipe.

@@ -1,3 +1,5 @@
+import { isUpload } from "./uploads.ts";
+import { amountPieces, plainAmounts, withAmounts } from "./amounts.ts";
 import type { Child } from "hono/jsx";
 import { raw } from "hono/html";
 import { bookmark } from "./bookmark";
@@ -238,16 +240,17 @@ const changeText = (s: Swap) => `${s.replacement[0].toUpperCase()}${s.replacemen
 /** An earlier version of a recipe: `id` is empty for the current one. Oldest first. */
 export type Version = { id: string; replaced_at: number | null };
 
-/** What Blue Apron replaced is crossed out, with the new one after it. */
+/** What Blue Apron replaced is crossed out, with the new one after it. Added amounts stand out. */
 const Changed = ({ text }: { text: string }) => (
-  <>{pieces(text).map((p) => (typeof p === "string" ? p : <><del>{p.original}</del> <ins>{p.now}</ins></>))}</>
+  <>{pieces(text).map((p) => (typeof p === "string" ? amountPieces(p).map((a) => (typeof a === "string" ? a : <b class="amount">{a.amount}</b>)) : <><del>{p.original}</del> <ins>{p.now}</ins></>))}</>
 );
 
 /** `usual` is the variant the recipe is saved as: the one you ordered. */
-export function RecipePage({ recipe, usual, swaps, versions, version, convection, size, units, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; swaps: Swap[]; versions: Version[]; version: string; convection: boolean; size: string; units: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
+export function RecipePage({ recipe, usual, swaps, versions, version, convection, size, units, origin, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; swaps: Swap[]; versions: Version[]; version: string; convection: boolean; size: string; units: string; origin: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
   const scaled = scaleRecipe(recipe, size);
   const oven = usesOven(recipe.steps);
-  const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(recipe.steps) : recipe.steps }, swaps);
+  const amounts = withAmounts(recipe, size, units);
+  const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps);
   const variant = r.variant === usual ? "" : r.variant;
   const at = versions.findIndex((v) => v.id === version);
   const link = (size: string, units: string, v = version, way = variant) => {
@@ -255,12 +258,14 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
     return `/r/${r.id}${params.size ? `?${params}` : ""}`;
   };
   // HomeView shows the name, so there it says which size it is.
+  const whole = (image = "") => (isUpload(image) ? origin + image : image) || undefined;
   const named = {
     ...r,
+    image: whole(r.image) ?? "",
     title: [r.title, [variant && r.variants.find((v) => v.id === variant)?.name, size && SIZES[size].label].filter(Boolean).join(", ")].filter(Boolean).join(" (") + (variant || size ? ")" : ""),
     description: [r.notes && `My notes: ${r.notes}`, ...swaps.map((s) => `${changeText(s)} ${s.note}`.trim()), r.description].filter(Boolean).join("\n\n"),
     ingredients: r.ingredients.map(spokenIngredient),
-    steps: r.steps.map((s) => ({ ...s, text: onlyNew(s.text) })),
+    steps: r.steps.map((s) => ({ ...s, image: whole(s.image), text: plainAmounts(onlyNew(s.text)) })),
   };
   // Blue Apron gives active and total time, which are the same when nothing cooks unattended.
   const allActive = !r.cook_minutes && r.prep_minutes === r.total_minutes;
@@ -339,7 +344,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
                 </nav>
               )}
             </div>
-            {size && <p class="tip">Only these amounts and the servings are {size === "half" ? "halved" : "doubled"}. Amounts in the steps, pan sizes and cooking times are for the original recipe.</p>}
+            {size && <p class="tip">These amounts, the ones in bold in the steps, and the servings are {size === "half" ? "halved" : "doubled"}. Anything else in the steps, such as water, pan sizes and cooking times, is for the original recipe.</p>}
             <ul class="ingredients">{r.ingredients.map((i) => <li><Changed text={i} /></li>)}</ul>
           </section>
           <section>
@@ -383,6 +388,15 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
   );
 }
 
+/** Chooses a photo to add. public/app.js makes it smaller and shows it. */
+const PhotoInput = ({ name, label, image }: { name: string; label: string; image?: string }) => (
+  <div class="photo">
+    <img src={image || undefined} alt="" hidden={!image} />
+    <label>{label}<input type="file" name={name} accept="image/jpeg,image/png,image/webp" data-photo /></label>
+    {isUpload(image) && <label class="check"><input type="checkbox" name={`remove_${name}`} /> Remove</label>}
+  </div>
+);
+
 /** A saved recipe with the same name as a pasted one. */
 export type Same = { id: string; title: string; created_at: number };
 
@@ -414,7 +428,7 @@ export function EditPage({ recipe, draft, same = [], text, zone = "UTC" }: { rec
           ))}
         </section>
       )}
-      <form method="post" action={recipe ? `/r/${recipe.id}/edit` : "/new"} class="edit">
+      <form method="post" action={recipe ? `/r/${recipe.id}/edit` : "/new"} class="edit" enctype="multipart/form-data">
         {recipe && draft && <input type="hidden" name="keep" value="1" />}
         <Field name="title" label="Title" required />
         <div class="row">
@@ -433,7 +447,14 @@ export function EditPage({ recipe, draft, same = [], text, zone = "UTC" }: { rec
           <textarea name="steps" rows={14} required>{r && stepsToText(r.steps)}</textarea>
         </label>
         <label>Description<textarea name="description" rows={3}>{r?.description}</textarea></label>
-        <Field name="image" label="Photo address" type="url" />
+        <PhotoInput name="photo" label={r?.image ? "Replace the photo" : "Add a photo"} image={r?.image} />
+        <label>Or a photo’s web address<input name="image" type="url" value={isUpload(r?.image) ? "" : r?.image} /></label>
+        {recipe && !draft ? (
+          <details class="photos">
+            <summary>Step photos</summary>
+            {recipe.steps.map((s, n) => <PhotoInput name={`step_photo_${n}`} label={`${n + 1}. ${s.title || (s.text.length > 60 ? `${s.text.slice(0, 57).trim()}…` : s.text)}`} image={s.image} />)}
+          </details>
+        ) : <p class="tip">Once it’s saved, you can add photos to its steps too: choose Edit.</p>}
         <Field name="source_url" label="Source address" type="url" />
         <p class="actions"><button>Save recipe</button><a href={recipe ? `/r/${recipe.id}?from=edit` : "/"}>Cancel</a></p>
       </form>
@@ -604,6 +625,7 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
     <h2>Backup</h2>
     <p>Saves every recipe, note and delivery to one file. Photos stay on the sites they came from.</p>
     <p><a class="button" href="/backup" download>Download all recipes</a></p>
+    <p class="tip">Photos you added yourself aren’t in the file.</p>
   </Layout>
 );
 

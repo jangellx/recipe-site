@@ -150,3 +150,10 @@ ins { text-decoration: none; font-weight: 600; }
 .copy-name svg { width: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .copy-name .tick, .copied .sheets { display: none; }
 .copied .tick { display: inline; }
+.amount { font-weight: 650; white-space: nowrap; }
+.photo { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+.photo img { width: 7rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .7rem; }
+.photo input[type="file"] { display: block; width: 100%; margin-top: .4rem; }
+.photo .check { display: flex; align-items: center; gap: .5rem; flex: none; font-weight: 400; }
+.photos { margin: 0; }
+.photos .photo { padding: .8rem 0; border-bottom: 1px solid var(--line); }

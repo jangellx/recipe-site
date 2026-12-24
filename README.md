@@ -65,9 +65,17 @@ An email can be pasted on the Add page, or forwarded: the Worker's `email` handl
 
 ## Sizes
 
-A recipe page has ½×, 1× and 2× (`?size=half`, `?size=double`), worked out by `src/scale.ts` each time and never saved. Only ingredient amounts and servings change, on the page and in what HomeView reads.
+A recipe page has ½×, 1× and 2× (`?size=half`, `?size=double`), worked out by `src/scale.ts` each time and never saved. Ingredient amounts, the amounts in the steps and servings change, on the page and in what HomeView reads.
 
 Where a line gives both volume and weight, only one shows (`?units=weight`, `src/units.ts`).
+
+## Amounts in the steps
+
+"Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.
+
+## Your own photos
+
+The edit form takes a photo for a recipe, and for each step once it's saved. The browser makes them small first, which also drops where they were taken. They're kept in the `uploads` table and shown only to you, at `/photo/<id>`. `src/uploads.ts` deletes one when no recipe or earlier version shows it, and updating a recipe from its website leaves yours in place. HomeView gets their addresses, but may not show them, since they need a session.
 
 ## Step photos
 
@@ -96,7 +104,7 @@ A recipe is matched by its source address, so adding it again only moves its dat
 
 ## Backup
 
-Devices, Download all recipes. The file has every recipe, delivery and version, in the same shape as the database tables.
+Devices, Download all recipes. The file has every recipe, delivery and version, in the same shape as the database tables. Photos you added yourself aren't in it.
 
 ## License
 

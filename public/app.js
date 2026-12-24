@@ -36,6 +36,48 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+// Phone photos are several megabytes. This makes them small enough to keep, and drops where they were taken.
+async function shrink(file, longest) {
+  const photo = await createImageBitmap(file);
+  const by = Math.min(1, longest / Math.max(photo.width, photo.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(photo.width * by);
+  canvas.height = Math.round(photo.height * by);
+  const draw = canvas.getContext("2d");
+  draw.fillStyle = "#fff"; // JPEG has no transparency, and would show it as black
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.82, 0.6, 0.4]) {
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
+    if (blob && (blob.size < 450_000 || quality === 0.4)) return { blob, shown: canvas.toDataURL("image/jpeg", 0.5) };
+  }
+  throw new Error("No photo");
+}
+let shrinking = 0;
+document.addEventListener("change", async (e) => {
+  const input = e.target;
+  if (!("photo" in input.dataset) || !input.files[0]) return;
+  const buttons = input.form.querySelectorAll("button");
+  shrinking++;
+  for (const b of buttons) b.disabled = true;
+  try {
+    const { blob, shown } = await shrink(input.files[0], input.name === "photo" ? 1600 : 1200);
+    const files = new DataTransfer();
+    files.items.add(new File([blob], "photo.jpg", { type: "image/jpeg" }));
+    input.files = files.files;
+    const img = input.closest(".photo").querySelector("img");
+    img.src = shown;
+    img.hidden = false;
+    const remove = input.closest(".photo").querySelector("[type=checkbox]");
+    if (remove) remove.checked = false;
+  } catch {
+    input.value = "";
+    alert("This browser can’t read that photo. Try a JPEG or PNG.");
+  } finally {
+    if (!--shrinking) for (const b of buttons) b.disabled = false;
+  }
+});
+
 // Hearts change in place. A recipe can be on the page more than once, so all of its hearts change.
 document.addEventListener("submit", async (e) => {
   if (!e.target.matches(".favorite")) return;

@@ -6,11 +6,11 @@ const go = (path, { form, origin = base, signedIn = true } = {}) => fetch(base +
   redirect: "manual",
   method: form ? "POST" : "GET",
   headers: { ...(signedIn && { cookie }), ...(form && { origin }) },
-  body: form && new URLSearchParams(form),
+  body: form && (form instanceof FormData ? form : new URLSearchParams(form)),
 });
 
 // Signed out: no page and no write gets through.
-for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/r/abc/edit", "/shopping", "/backup"]) {
+for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/r/abc/edit", "/shopping", "/backup", "/photo/abc"]) {
   const res = await go(path, { signedIn: false });
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
@@ -111,7 +111,7 @@ await go(`${last}/delete`, { form: { a: "1" } });
   await go("/add/text", { form: { text: mail } });
   const changed = await see("?variant=b2&size=double");
   assert.equal(changed.match(/<del>½ cup Sour Cream<\/del> <ins>½ cup Greek Yogurt<\/ins>/g)?.length, 1);
-  assert.match(changed, /"½ cup Greek Yogurt \(in place of Sour Cream\)"[^]*Add the greek yogurt\./);
+  assert.match(changed, /"½ cup Greek Yogurt \(in place of Sour Cream\)"[^]*Add the greek yogurt \(½ cup\)\./);
   await go("/shopping/add", { form: { id: at.slice(3), size: "", variant: "b2" } });
   assert.match(await (await go("/shopping")).text(), /10 oz Pork/);
   assert.match(await (await go("/shopping")).text(), /¼ cup Greek Yogurt/);
@@ -330,6 +330,43 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   await go(`${to}/edit`, { form: { ...edit, steps: "Order a pizza." } });
   assert.doesNotMatch(await show(), /step\.jpg/);
   await go(`${to}/delete`, { form: { a: "1" } });
+}
+
+// Your own photos: sent with the form, shown only to you, and deleted once nothing shows them.
+{
+  const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], { type: "image/jpeg" });
+  const form = (more = {}) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ title: `Upload ${tag}`, type: "Main", ingredients: "2 cups rice", steps: "Boil the rice.\nServe.", ...more })) f.append(k, v);
+    return f;
+  };
+  assert.equal((await go("/new", { form: form({ photo: jpeg }), signedIn: false })).status, 401);
+  assert.equal((await go("/new", { form: form({ photo: jpeg }), origin: "https://evil.com" })).status, 403);
+  assert.equal((await go("/new", { form: form({ photo: new Blob(["<script>"], { type: "image/jpeg" }) }) })).status, 400);
+  const to = (await go("/new", { form: form({ photo: jpeg }) })).headers.get("location").split("?")[0];
+  const show = async () => (await go(to + "?from=saved")).text();
+  const photos = async () => [...new Set((await show()).match(/\/photo\/[0-9a-f]{32}/g) ?? [])];
+  const [main] = await photos();
+  assert.ok((await show()).includes(`"image":"${base}${main}"`), "HomeView gets the whole address");
+  assert.match(await show(), /Boil the rice \(<b class="amount">2 cups<\/b>\)/);
+  assert.match(await show(), /"text":"Boil the rice \(2 cups\)\."/);
+  const got = await go(main);
+  assert.equal(got.headers.get("content-type"), "image/jpeg");
+  assert.match(got.headers.get("cache-control"), /^private, max-age/);
+  assert.equal((await got.arrayBuffer()).byteLength, 7);
+  assert.equal((await go(main, { signedIn: false })).status, 302);
+  assert.equal((await go("/photo/none")).status, 404);
+  await go(`${to}/edit`, { form: form({ step_photo_1: jpeg }) });
+  assert.equal((await photos()).length, 2, "the first is kept and the step's is added");
+  await go(`${to}/edit`, { form: form({ remove_photo: "on" }) });
+  assert.equal((await go(main)).status, 404, "removed photos are deleted");
+  const [step] = await photos();
+  // An earlier version still needs its photos.
+  await go(`${to}/edit`, { form: form({ keep: "1", remove_step_photo_1: "on" }) });
+  assert.equal((await photos()).length, 0);
+  assert.equal((await go(step)).status, 200);
+  await go(`${to}/delete`, { form: { a: "1" } });
+  assert.equal((await go(step)).status, 404);
 }
 
 // A new version keeps the old one, which can be looked at and brought back.

@@ -11,6 +11,7 @@ import { SIZES, scaleRecipe } from "./scale";
 import { justCooked, markCooked, markDelivery, unmark } from "./cooked";
 import { findPhotos, savePhotos, withoutPhotos, withPhotos } from "./photos";
 import { shoppingList } from "./shopping";
+import { fromBase64, ownPhotosFirst, saveUploads, tidyUploads, withUploads } from "./uploads";
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
 import { chooseVariant, withVariants, type Offered } from "./variants";
 import { localDate } from "./weeks";
@@ -35,7 +36,8 @@ app.use(async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Referrer-Policy", "same-origin");
   c.header("X-Robots-Tag", "noindex, nofollow");
-  c.header("Cache-Control", "private, no-store");
+  // Only photos you've added say otherwise: one never changes, as a new photo has a new address.
+  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "private, no-store");
 });
 
 app.use(bodyLimit({ maxSize: 5_000_000 })); // An order for several weeks, with every variant
@@ -172,7 +174,7 @@ app.get("/r/:id", async (c) => {
   const version = old.results.some((v: { id: string }) => v.id === c.req.query("version")) ? c.req.query("version")! : "";
   const shown = version ? { ...recipe, ...(await getVersion(c, recipe.id, version)), variants: [] } : chooseVariant(recipe, c.req.query("variant") ?? "");
   return c.html(<RecipePage recipe={shown} usual={recipe.variant} swaps={activeSwaps(swaps.results as Swap[], days, localDate(now(), timeZone(c)))} versions={[...old.results, { id: "", replaced_at: null }]} version={version} convection={setting.results[0]?.value === "1"}
-    size={size} units={units} cooked={{ ...cooked.results[0], just: justCooked(cooked.results[0].last, now()) }} onList={list.results.length > 0} deliveries={days} from={from} zone={timeZone(c)} />);
+    size={size} units={units} origin={new URL(c.req.url).origin} cooked={{ ...cooked.results[0], just: justCooked(cooked.results[0].last, now()) }} onList={list.results.length > 0} deliveries={days} from={from} zone={timeZone(c)} />);
 });
 
 function recipeFromForm(form: FormData): Recipe | string {
@@ -201,8 +203,21 @@ function recipeFromForm(form: FormData): Recipe | string {
 
 app.get("/new", (c) => c.html(<EditPage />));
 app.post("/new", async (c) => {
-  const recipe = recipeFromForm(await c.req.formData());
-  return typeof recipe === "string" ? c.html(<MessagePage title="Not saved" text={recipe} />, 400) : addAndShow(c, recipe);
+  const form = await c.req.formData();
+  const recipe = recipeFromForm(form);
+  const read = typeof recipe === "string" ? recipe : await withUploads(recipe, form);
+  if (typeof read === "string") return c.html(<MessagePage title="Not saved" text={read} />, 400);
+  if (read.uploads.length) await c.env.DB.batch(saveUploads(c.env.DB, read.uploads, now()));
+  const added = await addAndShow(c, read.recipe);
+  // One already here keeps its own photo.
+  if (read.uploads.length) await tidyUploads(c.env.DB).run();
+  return added;
+});
+
+app.get("/photo/:id", async (c) => {
+  const photo = await c.env.DB.prepare("SELECT type, data FROM uploads WHERE id = ?").bind(c.req.param("id")).first<{ type: string; data: string }>();
+  if (!photo) return c.notFound();
+  return c.body(fromBase64(photo.data), 200, { "Content-Type": photo.type, "Cache-Control": "private, max-age=31536000, immutable" });
 });
 
 const overwrite = (c: Context<App>, id: string, r: Recipe) =>
@@ -240,10 +255,10 @@ app.post("/r/:id/restore", async (c) => {
  */
 function newer(saved: Saved, site: Recipe & Partial<Offered>): Recipe | null {
   const { ingredients, steps } = site.variants ? chooseVariant(site as Offered, saved.variant) : site;
-  const recipe: Recipe = {
+  const recipe = ownPhotosFirst({
     ...site, ingredients, steps: withPhotos(steps, saved.steps), type: saved.type, source_url: saved.source_url,
     image: site.image || saved.image, description: site.description || saved.description,
-  };
+  }, saved);
   // Photo addresses can differ on every visit, and wording around the recipe isn't worth a version.
   const what = (r: Recipe) => withoutPhotos([r.title, r.servings, r.prep_minutes, r.cook_minutes, r.total_minutes, r.ingredients, r.steps]);
   return what(recipe) === what(saved) ? null : recipe;
@@ -284,9 +299,12 @@ app.post("/r/:id/edit", async (c) => {
     (await c.env.DB.prepare("SELECT 1 FROM recipes WHERE source_url = ? AND id <> ?").bind(recipe.source_url, id).first());
   if (clash) return c.html(<MessagePage title="Not saved" text="Another recipe already has that source address." />, 400);
   const keep = form.has("keep");
-  // The form has only the steps' text.
-  recipe.steps = withPhotos(recipe.steps, (await getRecipe(c))?.steps ?? []);
-  await c.env.DB.batch([...(keep ? [keepVersion(c, id)] : []), overwrite(c, id, recipe)]);
+  const saved = await getRecipe(c);
+  if (!saved) return c.notFound();
+  // The form has only the steps' text, so their photos come from the saved recipe.
+  const read = await withUploads(recipe, form, saved);
+  if (typeof read === "string") return c.html(<MessagePage title="Not saved" text={read} />, 400);
+  await c.env.DB.batch([...saveUploads(c.env.DB, read.uploads, now()), ...(keep ? [keepVersion(c, id)] : []), overwrite(c, id, read.recipe), tidyUploads(c.env.DB)]);
   return c.redirect(`/r/${id}?from=${keep ? "versioned" : "saved"}`, 303);
 });
 app.post("/r/:id/favorite", async (c) => {
@@ -332,7 +350,7 @@ app.post("/r/:id/notes", async (c) => {
   return backTo(c, form, id, "noted");
 });
 app.post("/r/:id/delete", async (c) => {
-  await c.env.DB.prepare("DELETE FROM recipes WHERE id = ?").bind(c.req.param("id")).run();
+  await c.env.DB.batch([c.env.DB.prepare("DELETE FROM recipes WHERE id = ?").bind(c.req.param("id")), tidyUploads(c.env.DB)]);
   return c.redirect("/", 303);
 });
 

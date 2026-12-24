@@ -1,5 +1,5 @@
-// Half and double sizes. Only ingredient amounts and the servings change: amounts in the steps, pan
-// sizes and times don't, because they can't be adjusted reliably.
+// Half and double sizes. Ingredient amounts and the servings change here, and src/amounts.ts puts
+// those amounts in the steps. Pan sizes and times don't change, because they can't be adjusted reliably.
 import type { Recipe } from "./recipe.ts";
 
 export const SIZES: Record<string, { by: number; label: string }> = {
