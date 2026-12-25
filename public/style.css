@@ -222,5 +222,8 @@ ins { text-decoration: none; font-weight: 600; }
 .photo.add-photo img { width: 100%; border-radius: 1.1rem; }
 .photo.add-photo input[type="file"] { position: absolute; inset: 0; height: 100%; margin: 0; }
 .photo.add-photo button { margin-top: .6rem; }
-.change label, .shopping .change label { display: block; padding: 0; margin-top: .5rem; cursor: auto; }
-.change label small { display: block; margin-bottom: .25rem; color: var(--soft); }
+.change form > small { display: block; margin: .5rem 0 .25rem; color: var(--soft); }
+.change .now { display: flex; align-items: center; gap: .6rem; margin: .25rem 0 .6rem; }
+.change .now input { flex: 1; min-width: 0; }
+.change .now button { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; }
+.change .now svg { width: 1.4rem; height: 1.4rem; }

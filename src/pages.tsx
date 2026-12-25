@@ -292,6 +292,7 @@ function asShown(saved: Saved, changes: LineChange[], swaps: Swap[], convection:
   return { scaled, lines, r: { ...r, ingredients } };
 }
 
+const Check = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 const Pencil = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 1-4.5L16.5 4a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.5 19Z M14.5 6 18 9.5" /></svg>;
 
 /** Changes one ingredient where it stands. The shopping list gives one for each recipe the item is in, and `list` keeps it there. */
@@ -302,16 +303,20 @@ const Change = ({ lines, list, back }: { lines: ListLine[]; list?: boolean; back
       <form method="post" action={`/r/${l.id}/change`}>
         <input type="hidden" name="line" value={String(l.line)} /><input type="hidden" name="was" value={l.was} /><input type="hidden" name="variant" value={l.variant} />
         {list ? <input type="hidden" name="list" value="1" /> : <input type="hidden" name="back" value={back} />}
-        <label>{lines.length > 1 && <small>{l.title}</small>}<input name="now" value={l.now} aria-label="Ingredient" maxlength={300} required autocomplete="off" /></label>
-        {l.sized && <p class="tip">Write the amount for the recipe’s original size.</p>}
-        <p class="actions">
-          <button name="how" value="mark">{list ? "Change on this list" : "Change"}</button>
-          {l.own && <button class="plain" name="how" value="save">Save to recipe</button>}
-          {l.changed && <button class="undo" name="how" value="undo" formnovalidate>Undo</button>}
+        {lines.length > 1 && <small>{l.title}</small>}
+        {/* The check comes first of the buttons, so that Return uses it. */}
+        <p class="now">
+          <input name="now" value={l.now} aria-label={l.title && lines.length > 1 ? `Ingredient in ${l.title}` : "Ingredient"} maxlength={300} required autocomplete="off" />
+          <button name="how" value="mark" aria-label={list ? "Change on this list" : "Change"} title={list ? "Change on this list" : "Change"}><Check /></button>
         </p>
+        {l.sized && <p class="tip">Write the amount for the recipe’s original size.</p>}
+        {(l.own || l.changed) && <p class="actions">
+          {l.own && <button class="plain" name="how" value="save">Update Recipe</button>}
+          {l.changed && <button class="undo" name="how" value="undo" formnovalidate>Undo</button>}
+        </p>}
       </form>
     ))}
-    <p class="tip">{list ? "Change on this list leaves the recipe alone." : "Change shows the new one next to the old."}{lines.some((l) => l.own) && " Save to recipe replaces it, and keeps the old recipe as an earlier version."}</p>
+    <p class="tip">{list ? "The checkmark changes it only on this list." : "The checkmark shows the new one next to the old."}{lines.some((l) => l.own) && " Update Recipe replaces it in the recipe, and keeps the old one as an earlier version."}</p>
   </details>
 );
 

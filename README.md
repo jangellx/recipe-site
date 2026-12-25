@@ -67,8 +67,8 @@ An email can be pasted on the Add page, under Manually, or forwarded: the Worker
 
 The pencil beside an ingredient changes what it is or how much, without opening the edit form. `src/changes.ts` works these out as a page is shown, and the steps get the new name.
 
-- On a recipe, **Change** shows the new ingredient beside the old one. On the shopping list, it's only for that list, and goes when the recipe leaves it.
-- **Save to recipe** replaces the ingredient, and keeps the recipe as it was as an earlier version. It isn't offered for a variant that's not the recipe's own.
+- On a recipe, the checkmark shows the new ingredient beside the old one. On the shopping list, it's only for that list, and goes when the recipe leaves it.
+- **Update Recipe** replaces the ingredient, and keeps the recipe as it was as an earlier version. It isn't offered for a variant that's not the recipe's own.
 - The nutrition figures stay the original's, and the page says so.
 
 ## Sizes
