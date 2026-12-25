@@ -2,6 +2,8 @@
 
 Read `README.md` first: it says what the site does and why. This file is what's easy to break.
 
+**Setting up someone's own copy?** Follow `SETUP.md`, which has a section for you.
+
 ## What it is
 
 A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JSX) with a D1 database. There's no client framework and no build step beyond Wrangler's. `public/app.js` is plain JavaScript, and pages should stay usable without it.
@@ -18,6 +20,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/uploads.ts` | Photos you add yourself |
 | `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
 | `src/nutrition.ts`, `src/loseit.ts` | Calories and the rest, and the Lose It! button |
+| `demo/`, `scripts/demo.ts` | The demo: the same site, run by a service worker in the visitor's browser |
 | `migrations/` | The database |
 | `site.json`, `scripts/site.ts`, `scripts/config.ts` | One site's own values, and how they get into the deployed config |
 
@@ -46,6 +49,14 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - The code is shared, so nothing in git may name a particular site: no address, account or database id, or email. Those go in `site.json`, which git ignores, and `test/site.test.ts` fails if they turn up elsewhere. Use `example.com` in tests and docs.
 - `wrangler.jsonc` is the config to edit. Its `SITE_` places are filled in to make `wrangler.site.jsonc`, which is made afresh each time.
 - Deploy with `npm run deploy`, not `wrangler deploy`, which would send the unfilled config. Run other remote Wrangler commands through `npm run wrangler --`.
+
+## The demo
+
+- It runs `src/index.tsx` unchanged. Don't add demo cases to the site: `demo/site.ts` moves addresses, and `demo/fetch-page.ts` replaces the one module that can't work.
+- It moves `href`, `src`, `action` and `data-cook`. A page address in any other attribute, or built in `public/*.js`, needs adding there.
+- `demo/database.ts` has only the parts of D1 the site uses.
+- Samples and their pictures must be made up or drawn for it, never copied from a recipe site.
+- `node scripts/demo.ts` builds it, and `test/demo.test.ts` checks it. After a change to the worker, try it in Safari too.
 
 ## Database
 

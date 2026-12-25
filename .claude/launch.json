@@ -1,4 +1,5 @@
 {
   "version": "0.0.1",
-  "configurations": [{ "name": "recipes", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 8787 }]
+  "configurations": [{ "name": "recipes", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 8787 },
+    { "name": "demo", "runtimeExecutable": "npm", "runtimeArgs": ["run", "demo"], "port": 8790 }]
 }

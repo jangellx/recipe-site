@@ -1,0 +1,6 @@
+/* Only in the demo. */
+.demo { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; padding: .4rem max(1rem, env(safe-area-inset-left)); background: var(--mark); color: #2b2205; font-size: .9375rem; }
+.demo p { margin: 0; flex: 1 1 15rem; }
+.demo a, .demo button.plain { color: inherit; }
+.demo button.plain { min-height: 2.2rem; border-color: currentColor; }
+.real-site { display: none; }

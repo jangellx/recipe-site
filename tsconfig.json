@@ -13,5 +13,6 @@
     "isolatedModules": true,
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["src"]
+  "include": ["src", "demo"],
+  "exclude": ["demo/dist"]
 }

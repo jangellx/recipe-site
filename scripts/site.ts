@@ -13,6 +13,7 @@ export type Site = Record<keyof typeof RULES, string>;
 
 export function checkSite(site: Partial<Site>): Site {
   const wrong = Object.entries(RULES).filter(([key, [rule]]) => !rule.test(site[key as keyof Site] ?? ""));
+  if (site.domain?.endsWith(".workers.dev") && !/^recipes\.[a-z0-9-]+\.workers\.dev$/.test(site.domain)) throw new Error("site.json: a workers.dev domain has to be recipes.<your subdomain>.workers.dev");
   if (wrong.length) throw new Error(`site.json needs:\n${wrong.map(([key, [, what]]) => `  ${key}: ${what}`).join("\n")}`);
   return site as Site;
 }
@@ -28,6 +29,14 @@ export function fillConfig(config: string, site: Site): string {
   for (const [place, value] of Object.entries(places)) {
     if (config.split(`"${place}"`).length !== 2) throw new Error(`wrangler.jsonc should have "${place}" in it once.`);
     config = config.replace(`"${place}"`, () => JSON.stringify(value));
+  }
+  // Cloudflare's own free addresses are turned on, rather than routed to.
+  if (site.domain.endsWith(".workers.dev")) {
+    for (const [from, to] of [['"workers_dev": false', '"workers_dev": true'], [/"routes": \[[^\]]*\]/, '"routes": []']] as const) {
+      const changed = config.replace(from, to);
+      if (changed === config) throw new Error("wrangler.jsonc has changed, so scripts/site.ts can't turn on a workers.dev address.");
+      config = changed;
+    }
   }
   return config;
 }

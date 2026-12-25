@@ -408,7 +408,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
             <p class="actions">{r.loseit
               ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
               : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy name and open Lose It!</a>}</p>
-            <p class="tip">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. Cook step by step works on any device you’re signed in on, such as a propped-up iPad.</p>
+            <p class="tip"><span class="real-site">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. </span>Cook step by step works on any device you’re signed in on, such as a propped-up iPad.</p>
           </div>
         </div>
         {r.variants.length > 0 && (
@@ -579,6 +579,8 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
       <textarea name="text" rows={7} required aria-label="Recipe text" placeholder="Paste a whole recipe, such as one from ChatGPT or Claude, or an email from Blue Apron about a changed ingredient"></textarea>
       <p class="actions"><button>Read recipe</button><a href="/new">Type one in instead</a></p>
     </form>
+    {/* The demo hides what's in a "real-site" section. */}
+    <section class="real-site">
     <h2>Blue Apron and other protected sites</h2>
     <p>Some sites only show their pages to a person’s browser. For those, use this bookmark while you’re looking at the recipe.</p>
     <p>On <a href="https://www.blueapron.com/orders">Blue Apron’s orders page</a>, it can add a whole delivery, or all the upcoming ones. Use it again after you change an order: new recipes are added, and it offers to remove the ones you’re no longer getting.</p>
@@ -594,6 +596,7 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
       <li>On a recipe’s page in Safari, tap Share, then View More, then Save Recipe.</li>
     </ol>
     <p>For a whole Blue Apron order, use the bookmark instead. If your Mac shares its bookmarks through iCloud, it’s in Safari on your iPhone too.</p>
+    </section>
   </Layout>
 );
 
@@ -696,6 +699,7 @@ export type Mail = { id: number; received_at: number; subject: string; text: str
 
 export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessions: Session[]; address: string; mail: Mail[]; current: string; zone: string }) => (
   <Layout title="Devices">
+    <section class="real-site">
     <h1>Signed-in devices</h1>
     <p>A device stays signed in unless it goes unused for about a year.</p>
     <ul class="devices">
@@ -706,6 +710,7 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
         </li>
       ))}
     </ul>
+    </section>
     <p class="tip" data-screen hidden></p>
     {address && (
       <>

@@ -6,7 +6,7 @@ HomeView's Safari builds its step-by-step view from the schema.org Recipe JSON-L
 
 ## Try it
 
-You need [Node.js](https://nodejs.org) 24 or later.
+You need [Node.js](https://nodejs.org) 24 or later. For a look around, `npm install`, then `npm run demo`: the whole site with sample recipes, running in your browser. To work on the real one:
 
 1. `npm install`
 2. Make a file called `.dev.vars` containing `DEV_LOGIN=1`
@@ -24,16 +24,9 @@ Cloudflare Access protects `/login` only, and emails a code. The Worker checks A
 
 To add another way to sign in, add a login method to the Access application. The Worker needs no change as long as it reports the same email address.
 
-## First deployment
+## Your own copy
 
-You need a Cloudflare account (the free plan is enough) and a domain on it. What belongs to your site goes in `site.json`, which git ignores, so you can pull updates without losing it. Keep a copy somewhere safe.
-
-1. Copy `site.example.json` to `site.json`, and set `domain` to the address you want.
-2. `npx wrangler d1 create recipes`, and set `databaseId` to the id it gives. If it offers to change `wrangler.jsonc`, say no.
-3. Enable Zero Trust in the Cloudflare dashboard, with One-time PIN as a login method. Set `accessTeamDomain` to your team domain.
-4. Create a self-hosted Access application for your address followed by `/login`, with one Allow policy for your email address. Set `accessAud` to its audience tag.
-5. On a Mac, `npm run shortcut` makes the iPhone shortcut. Without it, the Add page's shortcut link leads nowhere.
-6. `npm run db:migrate:remote`, then `npm run deploy`, then `npx wrangler secret put OWNER_EMAIL`.
+[SETUP.md](SETUP.md) puts one on Cloudflare's free plans, step by step, for a person or a coding agent to follow. A domain of your own is optional.
 
 After that, `npm run deploy` publishes changes. For any other Wrangler command that needs your site's values, use `npm run wrangler --`, such as `npm run wrangler -- d1 execute recipes --remote --command "…"`.
 
@@ -113,6 +106,12 @@ A recipe is matched by its source address, so adding it again only moves its dat
 ## Share menu shortcut
 
 `npm run shortcut` builds and signs `public/save-recipe.shortcut` on a Mac. It has your address in it, so git ignores it. Run it after changing `src/bookmark.ts`, deploy, then add it to the iPhone again.
+
+## The demo
+
+`npm run demo` builds the site as plain files in `demo/dist` and shows it. There's no server: a service worker (`demo/worker.ts`) runs the same code as the Worker, over SQLite in WebAssembly, and keeps the database in that browser. `demo/samples.ts` has the recipes and drawings, made up for it. Browsers don't let one site read another, so importing by address doesn't work there; pasting does. Things that need the real site are in `real-site` sections, which `demo/demo.css` hides.
+
+`.github/workflows/demo.yml` puts it on GitHub Pages when you run it from the Actions tab, once Pages is turned on in the repository's settings.
 
 ## Backup
 

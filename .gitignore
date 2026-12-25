@@ -1,5 +1,6 @@
 node_modules
 .wrangler
+demo/dist
 .dev.vars
 .DS_Store
 .claude/settings.local.json

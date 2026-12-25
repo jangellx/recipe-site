@@ -13,6 +13,16 @@ test("a site's values fill every marked place in wrangler.jsonc", () => {
   assert.throws(() => fillConfig("{}", site), /SITE_DOMAIN/);
 });
 
+test("a free workers.dev address is turned on instead of routed to", () => {
+  const free = checkSite({ ...site, domain: "recipes.someone.workers.dev" });
+  const config = fillConfig(readFileSync("wrangler.jsonc", "utf8"), free);
+  assert.match(config, /"workers_dev": true/);
+  assert.match(config, /"routes": \[\],/);
+  assert.match(config, /"preview_urls": false/);
+  assert.match(fillConfig(readFileSync("wrangler.jsonc", "utf8"), site), /"workers_dev": false/);
+  assert.throws(() => checkSite({ ...site, domain: "food.someone.workers.dev" }), /recipes\.<your subdomain>/);
+});
+
 test("site.json says what's missing or wrong", () => {
   assert.deepEqual(checkSite(site), site);
   assert.throws(() => checkSite({ ...site, domain: "https://food.example.com" }), /domain: your site's address without https/);
