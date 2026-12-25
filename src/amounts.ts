@@ -188,6 +188,23 @@ function findMentions(steps: Step[], items: Item[]): { mentions: Mention[]; writ
   return { mentions: found, written, names };
 }
 
+// Blue Apron expects you to have these, so it doesn't list them, and they'd be the only ones not in bold.
+const SALT = "(?:(?:kosher|sea|table|flaky|fine|coarse)\\s+)*salt";
+const PEPPER = "(?:(?:freshly|ground|cracked|black|white)[\\s-]+)*pepper(?![\\s-]+(?:flakes?|jack|sauce|paste|pesto|mill|grinder))";
+const SEASONING = new RegExp(`\\b(${SALT})(?:(\\s+(?:and|&)\\s+|,\\s+(?:and\\s+)?)(${PEPPER}))?\\b`, "giu");
+/** Salt and pepper in a step, apart from any that's in `names` already. */
+function findSeasoning(text: string, step: number, names: Name[]): Name[] {
+  const free = (from: number, to: number) => !names.some((n) => n.step === step && n.from < to && n.to > from);
+  return [...text.matchAll(SEASONING)].flatMap((m) => {
+    const [all, salt, joiner, pepper] = m;
+    const [from, to] = [m.index, m.index + all.length];
+    // Alone, it may be a verb, or part of something else such as "salt pork".
+    if (!pepper) return /\bseason\b[^.;]*\bwith\s+$/i.test(text.slice(0, from)) && !/^[\s-]+(?:pork|cod|water|crust|block)\b/i.test(text.slice(to)) && free(from, to) ? [{ step, from, to }] : [];
+    if (!joiner.includes(",") && free(from, to)) return [{ step, from, to }];
+    return [{ step, from, to: from + salt.length }, { step, from: to - pepper.length, to }].filter((n) => free(n.from, n.to));
+  });
+}
+
 const TEASPOONS: Record<string, number> = { cup: 48, tablespoon: 3, tbsp: 3, teaspoon: 1, tsp: 1 };
 const QUANTITY = new RegExp(`^(${NUMBER})\\s*(\\p{L}*)\\.?$`, "iu");
 const quantity = (s: string) => {
@@ -283,7 +300,7 @@ export function withAmounts(r: Recipe, size = "", units = "", now = r.ingredient
   return r.steps.map((s, n) => {
     // From the end, so that places further back stay right. An amount goes in before the name in front of it is marked.
     let text = s.text;
-    const mine = names.filter((m) => m.step === n);
+    const mine = [...names.filter((m) => m.step === n), ...findSeasoning(s.text, n, names)].sort((a, b) => a.from - b.from);
     const markName = ({ from, to }: Name) => { text = text.slice(0, from) + NAME + text.slice(from, to) + NAMED + text.slice(to); };
     for (const { at, amount, inside } of added.filter((a) => a.step === n).sort((a, b) => b.at - a.at)) {
       while (mine.length && mine.at(-1)!.to > at) markName(mine.pop()!);

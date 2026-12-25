@@ -65,3 +65,16 @@ test("marks every ingredient, and swaps still find theirs", () => {
   // A swap that names more than the step's ingredient does.
   assert.deepEqual(names(["1 cup sour cream"], "Add the thick sour cream.", "thick sour cream"), []);
 });
+
+test("salt and pepper are in bold even when they aren't listed", () => {
+  const bold = (step: string, ingredients = ["1 onion"]) =>
+    namePieces(withAmounts({ ingredients, steps: [{ title: "", text: step }] } as unknown as Recipe)[0].text).flatMap((p) => (typeof p === "string" ? [] : p.name));
+  assert.deepEqual(bold("Add the onion; season with salt and pepper."), ["onion", "salt and pepper"]);
+  assert.deepEqual(bold("Season with kosher salt & freshly ground black pepper to taste."), ["kosher salt & freshly ground black pepper"]);
+  assert.deepEqual(bold("Season on both sides with salt, pepper, and the onion."), ["salt", "pepper", "onion"]);
+  assert.deepEqual(bold("Immediately season with salt."), ["salt"]);
+  assert.deepEqual(bold("Season with salt and pepper.", ["1 tsp salt"]), ["salt", "pepper"]);
+  assert.deepEqual(bold("Season with salt and pepper.", ["1 tsp salt", "½ tsp black pepper"]).length, 2);
+  for (const step of ["Salt the water.", "Use unsalted butter.", "Stir in the red pepper flakes.", "Slice the pepper(s)."]) assert.deepEqual(bold(step), []);
+  assert.deepEqual(say(["1 tsp salt"], ["Season with salt and pepper."]), ["Season with salt (1 tsp) and pepper."]);
+});

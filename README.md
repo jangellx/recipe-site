@@ -68,7 +68,7 @@ Tap a dotted amount, in the ingredients or the steps, to switch it between volum
 
 ## Amounts in the steps
 
-"Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. The page also has each ingredient in bold; HomeView gets plain text, as its recipe data has no way to say bold. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.
+"Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. The page also has each ingredient in bold, and salt and pepper even when they aren't listed; HomeView gets plain text, as its recipe data has no way to say bold. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.
 
 ## Your own photos
 
