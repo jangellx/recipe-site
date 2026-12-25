@@ -247,7 +247,9 @@ ins { text-decoration: none; font-weight: 600; }
 [data-view="grid"] .choices li:has(input:checked)::after { content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: 4 / 3; box-shadow: inset 0 0 0 5px var(--accent); border-radius: .9rem; pointer-events: none; }
 .choices select { display: none; width: auto; min-height: 2.5rem; padding: .3rem .6rem; }
 .choices li:has(input:checked) select { display: block; }
-[data-view="grid"] .choices select { margin-top: .5rem; }
+/* In the picture's bottom corner, which is at the same height on every card, however long the name. A margin's
+   percentage goes by the card's width, and the picture is three quarters of that tall. */
+[data-view="grid"] .choices select { position: absolute; top: 0; right: .45rem; height: 2.25rem; min-height: 0; margin-top: calc(75% - 2.7rem); }
 
 [data-view="list"] .cards { display: block; overflow: visible; padding: 0; }
 [data-view="list"] .cards li { display: flex; flex-flow: row wrap; align-items: center; gap: .25rem .5rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
