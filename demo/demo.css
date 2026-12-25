@@ -3,4 +3,6 @@
 .demo p { margin: 0; flex: 1 1 15rem; }
 .demo a, .demo button.plain { color: inherit; }
 .demo button.plain { min-height: 2.2rem; border-color: currentColor; }
-.real-site { display: none; }
+section.real-site { margin-bottom: 1.5rem; opacity: .5; }
+span.real-site { display: none; }
+.not-here { margin: 1.5rem 0 .5rem; font-weight: 600; }

@@ -113,7 +113,7 @@ A recipe is matched by its source address, so adding it again only moves its dat
 
 ## The demo
 
-`npm run demo` builds the site as plain files in `demo/dist` and shows it. There's no server: a service worker (`demo/worker.ts`) runs the same code as the Worker, over SQLite in WebAssembly, and keeps the database in that browser. `demo/samples.ts` has the recipes and drawings, made up for it. Browsers don't let one site read another, so importing by address doesn't work there; pasting does. Things that need the real site are in `real-site` sections, which `demo/demo.css` hides.
+`npm run demo` builds the site as plain files in `demo/dist` and shows it. There's no server: a service worker (`demo/worker.ts`) runs the same code as the Worker, over SQLite in WebAssembly, and keeps the database in that browser. `demo/samples.ts` has the recipes and drawings, made up for it. Browsers don't let one site read another, so importing by address doesn't work there; pasting does. Things that need the real site are in `real-site` sections, which the demo shows grayed out and turned off.
 
 `.github/workflows/demo.yml` puts it on GitHub Pages when you run it from the Actions tab, once Pages is turned on in the repository's settings.
 

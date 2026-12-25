@@ -13,6 +13,7 @@ async function signIn(db: D1Database) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(TOKEN));
   const id = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
   await db.prepare("INSERT OR REPLACE INTO sessions (id, device, created_at, last_seen_at) VALUES (?, 'This browser', ?, ?)").bind(id, now(), now()).run();
+  await db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('mail_address', 'recipes@example.com')").run(); // Shows that part of the Devices page
 }
 
 /** Opens what this browser saved. If that can't be read, or there's nothing, it starts with the samples. */
@@ -61,6 +62,8 @@ export async function answer(db: Database, asked: Asked, base: string, code = ""
   const html = (await response.text())
     .replace(/ (href|src|action|data-cook)="\/(?!\/)/g, ` $1="${base}`)
     .replace("</head>", `<link rel="stylesheet" href="${base}demo.css"></head>`)
+    // Shown so that visitors can see what a real one does, but it can't be used here.
+    .replaceAll('<section class="real-site">', '<p class="tip not-here">Only on a real site, not in this demo:</p><section class="real-site" inert>')
     // The Cook page has no room for this, and its body has a class.
     .replace("<body>", `<body><div class="demo"><p><strong>This is a demo.</strong> Your changes are saved only in this browser.</p>
       <form method="post" action="${base}demo/reset" data-confirm="Start over with the sample recipes? Everything you changed here will be gone."><button class="plain">Start over</button></form>

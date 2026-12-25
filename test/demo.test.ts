@@ -81,3 +81,11 @@ test("a demo saved by an older version gets the newer tables", async () => {
   assert.deepEqual({ ...(await opened.d1.prepare("SELECT title, nutrition FROM recipes").first()) }, { title: "Old one", nutrition: "{}" });
   opened.close();
 });
+
+test("what only a real site can do is shown, but turned off", async () => {
+  const add = await page("add");
+  assert.match(add, /not in this demo:<\/p><section class="real-site" inert><form[^>]* class="search"/);
+  assert.match(add, /<section class="real-site" inert><h2>Blue Apron and other[\s\S]*Save Recipe<\/a>/);
+  assert.match(await page("devices"), /<section class="real-site" inert><h2 id="mail">[\s\S]*recipes@example\.com/);
+  for (const path of ["add", "devices"]) assert.doesNotMatch(await page(path), /class="real-site">/);
+});

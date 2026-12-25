@@ -55,6 +55,7 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 
 - It runs `src/index.tsx` unchanged. Don't add demo cases to the site: `demo/site.ts` moves addresses, and `demo/fetch-page.ts` replaces the one module that can't work.
 - It moves `href`, `src`, `action` and `data-cook`. A page address in any other attribute, or built in `public/*.js`, needs adding there.
+- Put what can't work there in a `<section class="real-site">`. The demo grays it out, turns it off with `inert`, and says why.
 - `demo/database.ts` has only the parts of D1 the site uses.
 - Samples and their pictures must be made up or drawn for it, never copied from a recipe site.
 - `node scripts/demo.ts` builds it, and `test/demo.test.ts` checks it. After a change to the worker, try it in Safari too.

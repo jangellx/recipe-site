@@ -580,16 +580,19 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
     <h1>Add recipe</h1>
     {error && <p class="notice error" role="alert">{error}</p>}
     <form method="post" action="/add/preview" id="from-bookmark" hidden><input type="hidden" name="page" /></form>
+    {/* The demo turns off what's in a "real-site" section, and says so. */}
+    <section class="real-site">
     <form method="post" action="/add" class="search">
       <input name="url" inputmode="url" autocapitalize="off" autocomplete="off" required value={address} placeholder="Paste a recipe’s web address" aria-label="Recipe web address" />
       <button>Import</button>
     </form>
+    </section>
     <h2>Paste a recipe as text</h2>
     <form method="post" action="/add/text" class="edit">
       <textarea name="text" rows={7} required aria-label="Recipe text" placeholder="Paste a whole recipe, such as one from ChatGPT or Claude, or an email from Blue Apron about a changed ingredient"></textarea>
       <p class="actions"><button>Read recipe</button><a href="/new">Type one in instead</a></p>
     </form>
-    {/* The demo hides what's in a "real-site" section. */}
+    <div class="apart">
     <section class="real-site">
     <h2>Blue Apron and other protected sites</h2>
     <p>Some sites only show their pages to a person’s browser. For those, use this bookmark while you’re looking at the recipe.</p>
@@ -598,7 +601,8 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
       <a class="button" href={bookmark(origin)} data-bookmark>Save Recipe</a>
       <button type="button" class="plain" data-copy={bookmark(origin)}>Copy bookmark address</button>
     </p>
-    <p><strong>On a Mac:</strong> drag Save Recipe to Safari’s Favorites bar.</p>
+    <h3>On a Mac</h3>
+    <p>Drag Save Recipe to Safari’s Favorites bar.</p>
     <h3>On an iPhone</h3>
     <ol>
       <li>In Settings, open Apps, then Shortcuts, then Advanced, and turn on Allow Running Scripts.</li>
@@ -607,6 +611,7 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
     </ol>
     <p>For a whole Blue Apron order, use the bookmark instead. If your Mac shares its bookmarks through iCloud, it’s in Safari on your iPhone too.</p>
     </section>
+    </div>
   </Layout>
 );
 
@@ -723,7 +728,7 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
     </section>
     <p class="tip" data-screen hidden></p>
     {address && (
-      <>
+      <section class="real-site">
         <h2 id="mail">Emails about changed ingredients</h2>
         <p>Forward Blue Apron’s emails to <strong>{address}</strong> and the recipe is updated. Only the latest 20 are kept.</p>
         {mail.map((m) => (
@@ -733,7 +738,7 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
             {m.result && m.result !== "waiting" && <p><a href={`/r/${m.result}`}>Open the recipe</a></p>}
           </details>
         ))}
-      </>
+      </section>
     )}
     <h2>Try system timers</h2>
     <p>The Cook page has timers of its own, because no web page is known to be able to start the system’s. Try these on HomeView to see whether either opens anything there.</p>
