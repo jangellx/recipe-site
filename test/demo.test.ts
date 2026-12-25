@@ -25,7 +25,7 @@ const go = async (path: string, form?: Record<string, string>, origin = new URL(
 const page = async (path: string) => (await go(path)).text();
 
 test("every page's own addresses stay in the demo's folder", async () => {
-  for (const path of ["", "add", "add?by=photo", "add?by=bookmark", "add?by=manual", "new", "settings", "devices", "shopping", "?q=lemon", "r/sample1", "r/sample1/cook", "r/sample1/edit"]) {
+  for (const path of ["", "add", "add?by=photo", "add?by=bookmark", "add?by=manual", "new", "settings", "devices", "shopping", "shopping?by=list", "?q=lemon", "r/sample1", "r/sample1/cook", "r/sample1/edit"]) {
     const res = await go(path);
     assert.equal(res.status, 200, path);
     const html = await res.text();

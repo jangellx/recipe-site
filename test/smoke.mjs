@@ -441,7 +441,18 @@ assert.equal((await page$()).match(/<ol class="steps">[^]*?<\/ol>/)[0], before.m
 // Shopping list. Anything already on it is left there.
 await go("/shopping/add", { form: { id: path.slice(3), size: "double", back: `${path}?size=double` } });
 assert.match(await page$(), /On your shopping list/);
-assert.match(await (await go("/shopping")).text(), /href="shortcuts:[^]*data-find[^]*data-filters/);
+{
+  // Two tabs, each with its count. The buttons come before the list.
+  const [list, choose] = [await (await go("/shopping")).text(), await (await go("/shopping?by=choose")).text()];
+  assert.match(list, /aria-label="Clear the list"[^]*aria-current="page"[^>]*>Shopping List[^]*Copy List[^]*href="shortcuts:[^]*data-item/);
+  assert.doesNotMatch(list, /name="pick"/);
+  assert.match(choose, /<button form="choose">Update List[^]*aria-current="page">Choose Recipes[^]*data-find[^]*data-filters[^]*name="pick"/);
+  assert.doesNotMatch(choose, /data-item/);
+  for (const html of [list, choose]) {
+    assert.equal(Number(html.match(/Shopping List <span class="count">(\d+)/)[1]), list.match(/data-item=/g).length);
+    assert.equal(Number(html.match(/data-picked="[^"]*">(\d+)/)[1]), choose.match(/name="pick"[^>]* checked/g).length);
+  }
+}
 {
   // The Add page's tabs. The orders page's message comes with the bookmark's instructions.
   const tab = async (q) => { const html = await (await go(`/add${q}`)).text(); return [html.match(/aria-current="page">([^<]*)/)[1], html.match(/<h2>[^<]*/g).length, /id="from-bookmark"/.test(html)]; };

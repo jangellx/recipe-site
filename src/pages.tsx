@@ -890,11 +890,27 @@ const listText = (items: Item[]) => byAisle(items).flatMap((g) => g.items.map((i
 /** Runs the shortcut that scripts/shortcut.ts makes, by its name. What follows is the list. */
 const REMIND = "shortcuts://run-shortcut?name=Send%20to%20Reminders&input=text&text=";
 
-export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items: Item[]; all: Choice[] }) => (
+/** `choosing` shows the recipes to pick from, in place of the list. */
+export const ShoppingPage = ({ chosen, items, all, choosing }: { chosen: Shopping[]; items: Item[]; all: Choice[]; choosing: boolean }) => (
   <Layout title="Shopping list">
-    <h1>Shopping list</h1>
-    {items.length > 0 && (
+    <div class="heading">
+      <h1>Shopping list</h1>
+      <div class="actions">
+        {choosing && <button form="choose">Update List</button>}
+        {chosen.length > 0 && <form method="post" action="/shopping/choose" data-confirm="Clear the whole list?"><button class="plain" aria-label="Clear the list">Clear</button></form>}
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Shopping">
+      <a href="/shopping?by=list" aria-current={choosing ? undefined : "page"} data-to-list>Shopping List <span class="count">{items.length}</span></a>
+      <a href="/shopping?by=choose" aria-current={choosing ? "page" : undefined}>Choose Recipes <span class="count" data-picked>{chosen.length}</span></a>
+    </nav>
+    {!choosing && items.length > 0 && (
       <>
+        <div class="actions">
+          <button type="button" class="plain" data-list data-copy={listText(items)}>Copy List</button>
+          <section class="real-site"><a class="button plain" data-list href={`${REMIND}${encodeURIComponent(listText(items))}`}>Send to Reminders</a></section>
+        </div>
+        <p class="tip">Check anything you already have, and it’s left out. Similar items next to each other may be the same thing.</p>
         {byAisle(items).map(({ aisle, items }) => (
           <section>
             <h2 class="aisle">{aisle}</h2>
@@ -908,12 +924,7 @@ export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items
             </ul>
           </section>
         ))}
-        <p class="actions">
-          <button type="button" class="plain" data-list data-copy={listText(items)}>Copy list</button>
-          <span class="soft">Check anything you already have, and it’s left out. Similar items next to each other may be the same thing.</span>
-        </p>
         <section class="real-site">
-          <p class="actions"><a class="button plain" data-list href={`${REMIND}${encodeURIComponent(listText(items))}`}>Send to Reminders</a></p>
           <details class="setup">
             <summary>Set up Send to Reminders</summary>
             <p class="tip">It needs a shortcut on your iPhone, iPad or Mac, which you add once.</p>
@@ -938,21 +949,18 @@ export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items
             </li>
           ))}
         </ul>
-        <form method="post" action="/shopping/choose" data-confirm="Clear the whole list?"><button class="plain">Clear list</button></form>
       </>
     )}
-    {!items.length && <p>Choose what you’re making, and everything you need is added up here.</p>}
-    <details open={!items.length}>
-      <summary>Choose recipes</summary>
+    {!choosing && !items.length && <p>Nothing yet. <a href="/shopping?by=choose">Choose what you’re making</a>, and everything you need is added up here.</p>}
+    {choosing && <>
       <p class="find" hidden><input type="search" data-find placeholder="Search by name" aria-label="Search recipes by name" autocomplete="off" /></p>
       <ChoiceFilters all={all} />
-      <form method="post" action="/shopping/choose">
+      <form method="post" action="/shopping/choose" id="choose">
         <ul class="found">
           {all.map((r) => <li data-type={r.type} data-favorite={r.favorite} data-source={r.blueApron} data-quick={r.quick ?? 0}><label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><span>{r.title}</span></label></li>)}
         </ul>
         <p class="tip" data-none hidden>No other recipes match.</p>
-        <button>Update list</button>
       </form>
-    </details>
+    </>}
   </Layout>
 );

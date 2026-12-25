@@ -495,6 +495,7 @@ app.post("/mail/seen", async (c) => {
 const dropListChanges = (db: D1Database) => db.prepare("DELETE FROM changes WHERE list = 1 AND recipe_id NOT IN (SELECT recipe_id FROM shopping)");
 
 app.get("/shopping", async (c) => {
+  const by = c.req.query("by");
   const [chosen, all, swaps, dates, own] = await c.env.DB.batch<any>([
     c.env.DB.prepare("SELECT recipes.*, size, shopping.variant AS chosen FROM shopping JOIN recipes ON id = recipe_id ORDER BY title COLLATE NOCASE"),
     c.env.DB.prepare(`SELECT id, title, type, favorite, ${FROM_BLUE_APRON} AS blueApron, COALESCE(total_minutes, prep_minutes + cook_minutes) BETWEEN 1 AND 30 AS quick FROM recipes ORDER BY title COLLATE NOCASE`),
@@ -513,7 +514,7 @@ app.get("/shopping", async (c) => {
     const recipe = applySwaps(scaleRecipe(made.recipe, r.size), activeSwaps(of<Swap>(swaps.results), of<{ date: string }>(dates.results).map((d) => d.date), today));
     return { ...recipe, ingredients: recipe.ingredients.map(onlyNew), lines, instead: lines.map((l, n) => (l.now === l.was ? "" : before[n])), size: r.size, chosen: r.chosen };
   });
-  return c.html(<ShoppingPage chosen={recipes} items={shoppingList(recipes)} all={all.results} />);
+  return c.html(<ShoppingPage chosen={recipes} items={shoppingList(recipes)} all={all.results} choosing={by === "choose" || (by !== "list" && !recipes.length)} />);
 });
 app.post("/shopping/add", async (c) => {
   const form = await c.req.formData();

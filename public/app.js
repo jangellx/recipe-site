@@ -250,6 +250,20 @@ if (boxes.length) {
   leaveOut();
 }
 
+// Counts the recipes as you choose them. Going back to the list saves them, so none are lost.
+const choose = document.getElementById("choose");
+if (choose) {
+  const picks = [...choose.querySelectorAll("[name=pick]")];
+  const count = () => { document.querySelector("[data-picked]").textContent = picks.filter((p) => p.checked).length; };
+  choose.addEventListener("change", count);
+  addEventListener("pageshow", count);
+  document.querySelector("[data-to-list]").addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || !picks.some((p) => p.checked !== p.defaultChecked)) return;
+    e.preventDefault();
+    choose.requestSubmit();
+  });
+}
+
 // The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.
 const find = document.querySelector("[data-find]");
 if (find) {
