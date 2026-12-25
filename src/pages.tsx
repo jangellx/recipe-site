@@ -599,7 +599,7 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
     <section class="real-site">
     <h2>Adding from Blue Apron and other protected sites</h2>
     <p>Some sites only show their pages in a browser. For those, use this bookmark while you’re looking at the recipe.</p>
-    <p>On <a href="https://www.blueapron.com/orders">Blue Apron’s orders page</a>, this can add a whole delivery, or all the upcoming ones. Use it again after you change an order: new recipes are added, and it offers to remove the ones you’re no longer getting.</p>
+    <p>On <a href="https://www.blueapron.com/orders">Blue Apron’s orders page</a>, this can add a whole delivery, or all the upcoming ones. Use it again after you change an order: new recipes are added, and it offers to remove the ones you’re no longer getting. Anywhere else on Blue Apron, it opens the orders page, ready for you to use it again.</p>
     <p class="actions centered">
       <a class="bookmark" href={bookmark(origin)} data-bookmark><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>Save Recipe</a>
       <button type="button" class="plain" data-copy={bookmark(origin)}>Copy bookmark address</button>

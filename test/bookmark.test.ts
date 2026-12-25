@@ -34,6 +34,15 @@ test("on the recipe site itself it goes home without asking", async () => {
   assert.deepEqual(await run(`${SITE}/r/1`, false, ['{"@type":"Recipe"}']), { asked: [], to: `${SITE}/` });
 });
 
+test("on Blue Apron's other pages it opens the orders page", async () => {
+  const orders = "https://www.blueapron.com/orders";
+  assert.deepEqual(await run("https://www.blueapron.com/", false), { asked: [], to: orders });
+  assert.deepEqual(await run("https://www.blueapron.com/", false, ['{"@type":"Recipe"}']), { asked: [], to: orders });
+  assert.deepEqual(await run("https://www.blueapron.com/menu", false), { asked: [], to: orders });
+  assert.ok((await run("https://www.blueapron.com/cookbook/pie", false, ['{"@type":"Recipe"}'])).to.startsWith(`${SITE}/add#z`));
+  assert.equal((await run("https://notblueapron.com/", false)).asked.length, 1);
+});
+
 test("a recipe page is sent on without asking", async () => {
   const { asked, to } = await run("https://food.example/pie", false, ['{"@type":"Recipe"}']);
   assert.deepEqual(asked, []);
@@ -55,6 +64,7 @@ test("the iPhone shortcut hands over exactly one address", async () => {
   };
   assert.ok((await share("https://food.example/pie", ['{"@type":"Recipe"}'])).startsWith(`${SITE}/add#z`));
   assert.equal(await share("https://news.example/story"), `${SITE}/add?from=nothing`);
+  assert.equal(await share("https://www.blueapron.com/"), "https://www.blueapron.com/orders");
   assert.equal(await share(`${SITE}/r/1`), `${SITE}/`);
 });
 

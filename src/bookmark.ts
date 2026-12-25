@@ -3,7 +3,9 @@
 // page, which browsers never send over the network, and that page asks before anything is saved.
 //
 // On a recipe page it reads that recipe, and where there's nothing to read it offers to open
-// the site. On Blue Apron's orders page it adds a button to each upcoming delivery, and one for all of them. That page doesn't link to its recipes, but it holds each item's
+// the site. Elsewhere on Blue Apron it opens the orders page, where it's then used again.
+//
+// On Blue Apron's orders page it adds a button to each upcoming delivery, and one for all of them. That page doesn't link to its recipes, but it holds each item's
 // name and subtitle, and a recipe's address is those two joined together. Blue Apron answers for any
 // category, so "standard-meal-kit" finds them all. (Past orders hold only names, which isn't enough.)
 //
@@ -77,7 +79,10 @@ if (!blueApron || !/^\/orders\/?$/.test(location.pathname)) {
   const add = page => { page ? go({ pages: [page] }) : offer('There’s no recipe to add on this page.'); };
   // Moving around Blue Apron can leave another recipe's data in the page, so it's read afresh.
   if (blueApron && /^\/recipes\//.test(location.pathname)) return void get(location.href).then(page => add(page || read(document, location.href)));
-  return add(read(document, location.href));
+  const page = read(document, location.href);
+  // Anywhere else on Blue Apron, such as its main page, it was meant for the orders page.
+  if (blueApron && (location.pathname === '/' || !page)) return leave(location.origin + '/orders');
+  return add(page);
 }
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const itemsIn = (value, found = new Map(), depth = 0) => {
