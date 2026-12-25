@@ -1,4 +1,4 @@
-/* The Cook page, made for HomeView's 448 x 364 points but fine on anything. Slides are swiped by scrolling. */
+/* The Cook page, made for HomeView's 448 x 364 points, and larger below for everything else. Slides are swiped by scrolling. */
 html, body { height: 100%; }
 body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
 .cooking main { display: contents; }
@@ -12,7 +12,7 @@ body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: 
 .slide.long p { font-size: 1.15rem; }
 .with-photo { display: grid; grid-template-columns: 1fr 38%; gap: 1rem; align-items: start; }
 .with-photo:has(img[hidden]) { display: block; }
-.with-photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .9rem; background: var(--panel); }
+.with-photo img { width: 100%; aspect-ratio: 1; max-height: calc(100dvh - 8.5rem); object-fit: cover; border-radius: .9rem; background: var(--panel); }
 .checklist { list-style: none; margin: 0; padding: 0; }
 .checklist label { display: flex; align-items: center; gap: .9rem; padding: .55rem 0; border-bottom: 1px solid var(--line); font-size: 1.1rem; cursor: pointer; }
 .checklist :checked + span { color: var(--soft); text-decoration: line-through; }
@@ -38,12 +38,28 @@ body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: 
 .panel-top { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: .6rem 0; background: var(--page); }
 .panel-top h2 { margin: 0; }
 .unseen:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-@media (min-width: 46rem) and (min-height: 34rem) {
-  .slide { padding: 2rem max(2rem, calc(50% - 28rem)); }
-  .slide p { font-size: 1.8rem; }
-  .slide.long p { font-size: 1.6rem; }
+.finish { margin-top: 1.2rem; }
+[data-full] { display: none; }
+/* With a mouse there's nothing to swipe with, so the buttons that are otherwise only for keyboards and speech show. */
+@media (hover: hover) and (pointer: fine) {
+  .unseen:not(:focus-visible) { position: static; width: auto; height: auto; min-height: 2.75rem; padding: .4rem .9rem; overflow: visible; clip-path: none; }
 }
-@media (max-width: 26rem) and (min-height: 34rem) {
+/* An iPad propped up across the counter: everything grows with the screen, not just the text. */
+@media (min-width: 46rem) and (min-height: 34rem) {
+  html { font-size: clamp(100%, 2.6vmin, 150%); }
+  .slide { padding: 1.6rem max(1.8rem, calc(50% - 30rem)); }
+  .slide h1 { font-size: 1.9rem; }
+  .slide h2 { font-size: 1.2rem; margin-bottom: .6rem; }
+  .slide p { font-size: 2.15rem; line-height: 1.36; }
+  .slide.long p { font-size: 1.85rem; }
+  .slide .facts { font-size: 1rem; margin-bottom: .6rem; }
+  .with-photo { grid-template-columns: 1fr 42%; gap: 1.8rem; }
+  .slide .checklist { columns: 2; column-gap: 2.5rem; }
+  .checklist li { break-inside: avoid; }
+  .chip span { max-width: 9rem; }
+  .can-fill [data-full] { display: inline-flex; }
+}
+@media (orientation: portrait) and (min-height: 34rem) {
   .with-photo { display: flex; flex-direction: column; align-items: stretch; }
-  .with-photo img { aspect-ratio: 3 / 2; }
+  .with-photo img { aspect-ratio: 3 / 2; max-height: 45dvh; }
 }

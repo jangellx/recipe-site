@@ -198,6 +198,18 @@ addEventListener("storage", (e) => {
   tick();
 });
 
+// ---------- Full screen ----------
+
+// iPads and computers can; iPhones can't, so there's no button.
+const full = document.querySelector("[data-full]");
+document.documentElement.classList.toggle("can-fill", Boolean(document.fullscreenEnabled));
+full.addEventListener("click", () => {
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+});
+document.addEventListener("fullscreenchange", () => {
+  full.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+});
+
 // ---------- Keeping the screen on ----------
 
 let awake;

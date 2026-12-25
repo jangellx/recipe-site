@@ -83,7 +83,7 @@ A step's photo comes from the recipe data's `HowToStep.image`, or from Blue Apro
 
 ## The Cook page
 
-HomeView's own cooking view leaves out step photos and bold, so `/r/<id>/cook` is one of ours: a step per slide, swiped sideways, with an ingredients checklist that's always a tap away. Swiping is plain scrolling (`public/cook.css`). `public/cook.js` keeps your place and what's checked for 12 hours, on that device.
+HomeView's own cooking view leaves out step photos and bold, so `/r/<id>/cook` is one of ours, for any device: a step per slide, swiped sideways, with an ingredients checklist that's always a tap away. Swiping is plain scrolling (`public/cook.css`). `public/cook.js` keeps your place and what's checked for 12 hours, on that device. On a large screen everything grows, to be read from a few feet away, and a computer gets arrows in place of swipes. The last step has a button to count the recipe as cooked, except on HomeView, which counts by itself.
 
 Times in the steps (`src/times.ts`) are buttons that start a timer. Apple's cooking view starts the system's timers from inside Safari, and no link is known to do that for a web page, so these are the page's own. Each is saved with the time it ends, so it's still right after you leave and come back, but it can only ring while the page is open.
 

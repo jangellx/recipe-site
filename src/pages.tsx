@@ -266,10 +266,10 @@ function asShown(recipe: Saved, swaps: Swap[], convection: boolean, size: string
 }
 
 /**
- * One step at a time, for HomeView: its own cooking view leaves out photos and bold. It has no JSON-LD, so
+ * One step at a time, on any device. HomeView's own cooking view leaves out photos and bold. It has no JSON-LD, so
  * that view isn't offered here. `back` is the recipe's page. Swiping is scrolling; the rest is public/cook.js.
  */
-export function CookPage({ recipe, swaps, convection, size, units, back }: { recipe: Saved; swaps: Swap[]; convection: boolean; size: string; units: string; back: string }) {
+export function CookPage({ recipe, swaps, convection, size, units, back, cooked }: { recipe: Saved; swaps: Swap[]; convection: boolean; size: string; units: string; back: string; cooked: boolean }) {
   const { r } = asShown(recipe, swaps, convection, size, units);
   const slides = r.steps.flatMap((s, n) => {
     const name = s.title || `Step ${n + 1}`;
@@ -288,6 +288,10 @@ export function CookPage({ recipe, swaps, convection, size, units, back }: { rec
           <section class={s.text.length > (s.image ? 150 : 250) ? "slide long" : "slide"} data-name={s.name}>
             <div class="slide-top"><h2>{s.title}</h2><small>{i + 1} of {slides.length}</small></div>
             {s.image ? <div class="with-photo"><p><Changed text={s.text} timers /></p><img src={s.image} alt="" /></div> : <p><Changed text={s.text} timers /></p>}
+            {/* public/app.js takes this away on HomeView, where opening the recipe already counted. */}
+            {i === slides.length - 1 && !cooked && (
+              <form method="post" action={`/r/${r.id}/cooked`} class="finish" data-finish><input type="hidden" name="back" value={back} /><button class="plain">Mark cooked</button></form>
+            )}
           </section>
         ))}
       </div>
@@ -298,9 +302,10 @@ export function CookPage({ recipe, swaps, convection, size, units, back }: { rec
       </div>
       <div class="bar">
         <a class="button plain" href={back}>Close</a>
-        <button type="button" class="unseen" data-go="-1">Previous step</button>
+        <button type="button" class="plain unseen" data-go="-1" aria-label="Previous step">‹</button>
         <div class="chips" data-timers></div>
-        <button type="button" class="unseen" data-go="1">Next step</button>
+        <button type="button" class="plain unseen" data-go="1" aria-label="Next step">›</button>
+        <button type="button" class="plain" data-full>Full screen</button>
         <button type="button" popovertarget="ingredients">Ingredients</button>
       </div>
       <div id="ingredients" class="panel" popover="auto">
@@ -394,7 +399,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
             <p class="actions">{r.loseit
               ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
               : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy name and open Lose It!</a>}</p>
-            <p class="tip">To cook from HomeView, open this page on your iPhone and hold it near the display. There, Safari offers its own cooking view, and Cook step by step has photos, bold ingredients and timers. Opening it there counts it as cooked.</p>
+            <p class="tip">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. Cook step by step works on any device you’re signed in on, such as a propped-up iPad.</p>
           </div>
         </div>
         {r.variants.length > 0 && (

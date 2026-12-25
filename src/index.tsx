@@ -180,7 +180,7 @@ async function showRecipe(c: Context<App>, cook: boolean) {
   const shown = version ? { ...recipe, nutrition: {}, ...(await getVersion(c, recipe.id, version)), variants: [] } : chooseVariant(recipe, c.req.query("variant") ?? "");
   const active = activeSwaps(swaps.results as Swap[], days, localDate(now(), timeZone(c)));
   const convection = setting.results[0]?.value === "1";
-  if (cook) return c.html(<CookPage recipe={shown} swaps={active} convection={convection} size={size} units={units} back={`/r/${recipe.id}${new URL(c.req.url).search}`} />);
+  if (cook) return c.html(<CookPage recipe={shown} swaps={active} convection={convection} size={size} units={units} back={`/r/${recipe.id}${new URL(c.req.url).search}`} cooked={justCooked(cooked.results[0].last, now())} />);
   return c.html(<RecipePage recipe={shown} usual={recipe.variant} swaps={active} versions={[...old.results, { id: "", replaced_at: null }]} version={version} convection={convection}
     size={size} units={units} origin={new URL(c.req.url).origin} cooked={{ ...cooked.results[0], just: justCooked(cooked.results[0].last, now()) }} onList={list.results.length > 0} deliveries={days} from={from} zone={timeZone(c)} />);
 }

@@ -343,6 +343,9 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.match(cook, /class="ingredient"/);
   assert.match(cook, new RegExp(`href="${to}\\?size=half">Close`));
   assert.doesNotMatch(cook, /ld\+json|<style|style=|onclick/);
+  assert.equal(cook.match(/data-finish/g).length, 1, "only on the last step");
+  await go(`${to}/cooked`, { form: { back: to } });
+  assert.doesNotMatch(await (await go(`${to}/cook`)).text(), /data-finish/);
   assert.equal((await go("/r/nothere/cook")).status, 404);
   await go(`${to}/delete`, { form: { a: "1" } });
 }
