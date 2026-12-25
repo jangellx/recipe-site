@@ -191,12 +191,15 @@ export function LibraryPage(p: {
         </select>
         <button>Search</button>
       </form>
-      <nav class="types" aria-label="Recipe types">
-        <a href={link({ favorites: p.favorites ? "" : "1" })} aria-current={p.favorites ? "true" : undefined}>♥ Favorites</a>
-        <a href={link({ quick: p.quick ? "" : "1" })} aria-current={p.quick ? "true" : undefined}>30 min or less</a>
-        <a href={link({ type: "", source: "" })} aria-current={p.type || p.blueApron ? undefined : "true"}>All</a>
-        {p.hasBlueApron && <a href={link({ type: "", source: "blueapron" })} aria-current={p.blueApron ? "true" : undefined}>Blue Apron</a>}
-        {shown.map((t) => <a href={link({ type: t, source: "" })} aria-current={p.type === t ? "true" : undefined}>{t}</a>)}
+      {/* Tapping a filter that's on turns it off. */}
+      <nav class="types filters" aria-label="Filters">
+        <a href={link({ type: "", source: "", favorites: "", quick: "" })} aria-current={p.type || p.blueApron || p.favorites || p.quick ? undefined : "true"}>All</a>
+        <span>
+          <a href={link({ favorites: p.favorites ? "" : "1" })} aria-current={p.favorites ? "true" : undefined}>♥ Favorites</a>
+          {p.hasBlueApron && <a href={link({ type: "", source: p.blueApron ? "" : "blueapron" })} aria-current={p.blueApron ? "true" : undefined}>Blue Apron</a>}
+        </span>
+        <span><a href={link({ quick: p.quick ? "" : "1" })} aria-current={p.quick ? "true" : undefined}>30 min or less</a></span>
+        <span>{shown.map((t) => <a href={link({ type: p.type === t ? "" : t, source: "" })} aria-current={p.type === t ? "true" : undefined}>{t}</a>)}</span>
       </nav>
       {p.recent.length > 0 && <section><h2>Recent</h2><Cards recipes={p.recent} zone={p.zone} /></section>}
       {p.used.length > 0 && <section><h2>Most used</h2><Cards recipes={p.used} zone={p.zone} /></section>}

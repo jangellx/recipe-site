@@ -34,6 +34,8 @@ input, select, textarea { width: 100%; padding: .5rem .8rem; border: 1px solid v
 .search input { flex: 1 1 14rem; }
 .search select { width: auto; }
 .types { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0; }
+.filters { gap: .6rem 1.75rem; }
+.filters span { display: flex; flex-wrap: wrap; gap: .4rem; }
 .types a { padding: .5rem .95rem; border-radius: 2rem; background: var(--panel); text-decoration: none; }
 .types a[aria-current] { background: var(--accent); color: var(--on-accent); }
 
