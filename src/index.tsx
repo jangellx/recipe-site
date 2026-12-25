@@ -17,7 +17,7 @@ import { fromBase64, ownPhotosFirst, saveUploads, tidyUploads, withUploads } fro
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
 import { chooseVariant, withVariants, type Offered } from "./variants";
 import { localDate } from "./weeks";
-import { AddPage, ConfirmPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, ShoppingPage, SORTS, type Mail, type Same, type Saved, type Session } from "./pages";
+import { AddPage, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, ShoppingPage, SORTS, type Mail, type Same, type Saved, type Session } from "./pages";
 
 type Env = {
   DB: D1Database;
@@ -149,7 +149,10 @@ app.get("/", async (c) => {
   );
 });
 
-app.get("/r/:id", async (c) => {
+app.get("/r/:id", (c) => showRecipe(c, false));
+app.get("/r/:id/cook", (c) => showRecipe(c, true));
+
+async function showRecipe(c: Context<App>, cook: boolean) {
   const recipe = await getRecipe(c);
   if (!recipe) return c.notFound();
   const from = c.req.query("from");
@@ -175,9 +178,12 @@ app.get("/r/:id", async (c) => {
   const days = dates.results.map((d: { date: string }) => d.date);
   const version = old.results.some((v: { id: string }) => v.id === c.req.query("version")) ? c.req.query("version")! : "";
   const shown = version ? { ...recipe, nutrition: {}, ...(await getVersion(c, recipe.id, version)), variants: [] } : chooseVariant(recipe, c.req.query("variant") ?? "");
-  return c.html(<RecipePage recipe={shown} usual={recipe.variant} swaps={activeSwaps(swaps.results as Swap[], days, localDate(now(), timeZone(c)))} versions={[...old.results, { id: "", replaced_at: null }]} version={version} convection={setting.results[0]?.value === "1"}
+  const active = activeSwaps(swaps.results as Swap[], days, localDate(now(), timeZone(c)));
+  const convection = setting.results[0]?.value === "1";
+  if (cook) return c.html(<CookPage recipe={shown} swaps={active} convection={convection} size={size} units={units} back={`/r/${recipe.id}${new URL(c.req.url).search}`} />);
+  return c.html(<RecipePage recipe={shown} usual={recipe.variant} swaps={active} versions={[...old.results, { id: "", replaced_at: null }]} version={version} convection={convection}
     size={size} units={units} origin={new URL(c.req.url).origin} cooked={{ ...cooked.results[0], just: justCooked(cooked.results[0].last, now()) }} onList={list.results.length > 0} deliveries={days} from={from} zone={timeZone(c)} />);
-});
+}
 
 function recipeFromForm(form: FormData): Recipe | string {
   const text = (name: string) => String(form.get(name) ?? "").trim();

@@ -10,7 +10,7 @@ const go = (path, { form, origin = base, signedIn = true } = {}) => fetch(base +
 });
 
 // Signed out: no page and no write gets through.
-for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/r/abc/edit", "/shopping", "/backup", "/photo/abc"]) {
+for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/r/abc/edit", "/r/abc/cook", "/shopping", "/backup", "/photo/abc"]) {
   const res = await go(path, { signedIn: false });
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
@@ -329,6 +329,21 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.match(await show(), /slowly[^]*"image":"https:\/\/example\.com\/step\.jpg"/);
   await go(`${to}/edit`, { form: { ...edit, steps: "Order a pizza." } });
   assert.doesNotMatch(await show(), /step\.jpg/);
+  await go(`${to}/delete`, { form: { a: "1" } });
+}
+
+// The Cook page: a slide for each step, with timers, a checklist, and nothing for HomeView's own view.
+{
+  const form = { title: `Cook ${tag}`, type: "Main", ingredients: "2 eggs\n4 tbsp butter", steps: "# Fry\nMelt the butter, then fry the eggs for 3 to 4 minutes.\nServe.", source_url: "" };
+  const to = (await go("/new", { form })).headers.get("location").split("?")[0];
+  assert.match(await (await go(`${to}?size=half`)).text(), new RegExp(`href="${to}/cook\\?size=half"`));
+  const cook = await (await go(`${to}/cook?size=half`)).text();
+  assert.equal(cook.match(/<section class="slide/g).length, 3);
+  assert.match(cook, /data-check="1 egg"[^]*<h2>Fry<[^]*data-seconds="180"[^>]*>3 to 4 minutes<[^]*<h2>Step 2</);
+  assert.match(cook, /class="ingredient"/);
+  assert.match(cook, new RegExp(`href="${to}\\?size=half">Close`));
+  assert.doesNotMatch(cook, /ld\+json|<style|style=|onclick/);
+  assert.equal((await go("/r/nothere/cook")).status, 404);
   await go(`${to}/delete`, { form: { a: "1" } });
 }
 

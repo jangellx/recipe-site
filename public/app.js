@@ -134,7 +134,7 @@ if (screenNote) {
 }
 
 // A step's photo that its site has taken down leaves no gap.
-for (const img of document.querySelectorAll(".step img")) {
+for (const img of document.querySelectorAll(".step img, .slide img")) {
   const hide = () => { img.hidden = true; };
   if (img.complete && img.currentSrc && !img.naturalWidth) hide();
   img.addEventListener("error", hide);

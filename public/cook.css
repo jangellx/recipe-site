@@ -1,0 +1,49 @@
+/* The Cook page, made for HomeView's 448 x 364 points but fine on anything. Slides are swiped by scrolling. */
+html, body { height: 100%; }
+body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+.cooking main { display: contents; }
+.slides { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.slides::-webkit-scrollbar { display: none; }
+.slide { flex: 0 0 100%; min-width: 0; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: .9rem max(1.1rem, env(safe-area-inset-right)) 1rem max(1.1rem, env(safe-area-inset-left)); }
+.slide h1 { font-size: 1.5rem; margin: 0 0 .4rem; }
+.slide h2 { font-size: 1.05rem; margin: 0 0 .35rem; color: var(--accent); }
+.slide p { margin: 0; font-size: 1.35rem; line-height: 1.42; }
+.slide .facts { font-size: .95rem; margin-bottom: .3rem; }
+.slide.long p { font-size: 1.15rem; }
+.with-photo { display: grid; grid-template-columns: 1fr 38%; gap: 1rem; align-items: start; }
+.with-photo:has(img[hidden]) { display: block; }
+.with-photo img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .9rem; background: var(--panel); }
+.checklist { list-style: none; margin: 0; padding: 0; }
+.checklist label { display: flex; align-items: center; gap: .9rem; padding: .55rem 0; border-bottom: 1px solid var(--line); font-size: 1.1rem; cursor: pointer; }
+.checklist :checked + span { color: var(--soft); text-decoration: line-through; }
+.time { display: inline; min-height: 0; padding: .05rem .5rem; border-radius: .5rem; background: var(--panel); color: var(--accent); font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: .2em; }
+.time.running { background: var(--mark); color: #2b2205; text-decoration: none; }
+.bar { display: flex; align-items: center; gap: .6rem; padding: .4rem max(.7rem, env(safe-area-inset-right)) max(.4rem, env(safe-area-inset-bottom)) max(.7rem, env(safe-area-inset-left)); border-top: 1px solid var(--line); }
+.bar > .button, .bar > button { flex: none; padding: .4rem .9rem; }
+.slide-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.slide-top small { flex: none; }
+.chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; }
+.chip { flex: none; flex-direction: column; align-items: start; padding: .15rem .7rem; background: var(--panel); color: var(--text); line-height: 1.2; }
+.chip span { max-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 400; }
+.chip b { font-variant-numeric: tabular-nums; }
+.chip.ringing, .timer.ringing { background: var(--mark); color: #2b2205; }
+.timer { display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; background: var(--panel); }
+.timer > button:first-child { flex: 1; min-width: 0; display: block; padding: 0; background: none; color: inherit; text-align: left; line-height: 1.25; }
+.timer strong, .timer small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer strong { font-variant-numeric: tabular-nums; }
+.timer.ringing small { color: inherit; }
+.timer > button { flex: none; padding: .4rem .9rem; }
+.panel { width: 100%; max-width: 36rem; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; padding: 0 1.1rem 1rem; border: 0; background: var(--page); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
+.panel::backdrop { background: rgb(0 0 0 / .4); }
+.panel-top { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: .6rem 0; background: var(--page); }
+.panel-top h2 { margin: 0; }
+.unseen:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 46rem) and (min-height: 34rem) {
+  .slide { padding: 2rem max(2rem, calc(50% - 28rem)); }
+  .slide p { font-size: 1.8rem; }
+  .slide.long p { font-size: 1.6rem; }
+}
+@media (max-width: 26rem) and (min-height: 34rem) {
+  .with-photo { display: flex; flex-direction: column; align-items: stretch; }
+  .with-photo img { aspect-ratio: 3 / 2; }
+}

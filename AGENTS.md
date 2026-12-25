@@ -16,6 +16,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/deliveries.ts`, `src/variants.ts`, `src/swaps.ts`, `src/weeks.ts` | Blue Apron |
 | `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
 | `src/uploads.ts` | Photos you add yourself |
+| `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
 | `src/nutrition.ts`, `src/loseit.ts` | Calories and the rest, and the Lose It! button |
 | `migrations/` | The database |
 | `site.json`, `scripts/site.ts`, `scripts/config.ts` | One site's own values, and how they get into the deployed config |
@@ -57,6 +58,13 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - A wrong amount is worse than none. When a step is unclear, `withAmounts` should leave it alone; add the case to `test/amounts.test.ts`.
 - After changing it, read what it does to every saved recipe and variant, at each size. Real wording varies more than the tests do.
 - Do it before `applySwaps`, which is always last.
+
+## The Cook page
+
+- It must fit 448 × 364 points without scrolling, for all but the longest steps. Check that against every saved recipe after changing sizes.
+- It has no JSON-LD, so that HomeView doesn't put its own cooking view in front of it.
+- A timer is only ever the time it ends. Never count down a number: pages are paused while Safari is in the background.
+- For a range such as "8 to 10 minutes", the timer is the shorter time.
 
 ## Nutrition
 

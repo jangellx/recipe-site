@@ -81,6 +81,12 @@ The edit form takes a photo for a recipe, and for each step once it's saved. The
 
 A step's photo comes from the recipe data's `HowToStep.image`, or from Blue Apron's own data for its variants, and loads from the site it's on. It goes into the JSON-LD too, though Apple doesn't say whether HomeView shows it. `src/photos.ts` matches photos to steps by their words, which keeps them through edits and adds them to recipes saved without any. Photos alone never count as a change to a recipe.
 
+## The Cook page
+
+HomeView's own cooking view leaves out step photos and bold, so `/r/<id>/cook` is one of ours: a step per slide, swiped sideways, with an ingredients checklist that's always a tap away. Swiping is plain scrolling (`public/cook.css`). `public/cook.js` keeps your place and what's checked for 12 hours, on that device.
+
+Times in the steps (`src/times.ts`) are buttons that start a timer. Apple's cooking view starts the system's timers from inside Safari, and no link is known to do that for a web page, so these are the page's own. Each is saved with the time it ends, so it's still right after you leave and come back, but it can only ring while the page is open.
+
 ## Nutrition
 
 `src/nutrition.ts` reads what's in one serving from the recipe data, or from Blue Apron's own data for each variant. Lists show the calories, and a recipe's page has the rest. It's for one serving, so half or double the recipe doesn't change it. The edit form can change the calories. Recipes saved without any get them when the bookmark next reads their page, and that never replaces what's there.

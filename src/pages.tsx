@@ -12,8 +12,9 @@ import { applySwaps, onlyNew, pieces, spokenIngredient, type Swap } from "./swap
 import type { Offered } from "./variants";
 import type { Item } from "./shopping";
 import { toConvection, usesOven } from "./convection";
+import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
-import { TYPES, stepsToText, toJsonLd, type Recipe } from "./recipe";
+import { TYPES, stepsToText, toJsonLd, toSlides, type Recipe } from "./recipe";
 
 export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string; loseit: string };
 export type Card = Pick<Saved, "id" | "title" | "source_url" | "image" | "type" | "total_minutes" | "created_at" | "favorite" | "add_count"> & { calories?: number | null; cooked: number; delivery?: string | null; cycle?: string | null; done?: number | null; score?: number };
@@ -32,7 +33,8 @@ export const SORTS: Record<string, { label: string; sql: string }> = {
 const duration = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}`);
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
-function Layout({ title, head, children }: { title: string; head?: Child; children?: Child }) {
+/** `cooking` leaves out the site's header, to give a small screen to the steps. */
+function Layout({ title, head, cooking, children }: { title: string; head?: Child; cooking?: boolean; children?: Child }) {
   return (
     <>
       {raw("<!doctype html>")}
@@ -47,14 +49,14 @@ function Layout({ title, head, children }: { title: string; head?: Child; childr
           <script src="/app.js" defer></script>
           {head}
         </head>
-        <body>
-          <header>
+        <body class={cooking ? "cooking" : undefined}>
+          {!cooking && <header>
             <a class="brand" href="/">Recipes</a>
             <nav>
               <a href="/shopping">Shopping</a><a href="/devices">Devices</a>
               <a class="button" href="/add">Add recipe</a>
             </nav>
-          </header>
+          </header>}
           <main>{children}</main>
         </body>
       </html>
@@ -244,20 +246,75 @@ const changeText = (s: Swap) => `${s.replacement[0].toUpperCase()}${s.replacemen
 export type Version = { id: string; replaced_at: number | null };
 
 /** What Blue Apron replaced is crossed out, with the new one after it. Added amounts stand out. */
-const Swapped = ({ text }: { text: string }) => (
-  <>{pieces(text).map((p) => (typeof p === "string" ? amountPieces(p).map((a) => (typeof a === "string" ? a : <b class="amount">{a.amount}</b>)) : <><del>{p.original}</del> <ins>{p.now}</ins></>))}</>
+const Swapped = ({ text, timers }: { text: string; timers?: boolean }) => (
+  <>{pieces(text).map((p) => (typeof p === "string" ? amountPieces(p).map((a) => (typeof a === "string" ? (timers ? <Timed text={a} /> : a) : <b class="amount">{a.amount}</b>)) : <><del>{p.original}</del> <ins>{p.now}</ins></>))}</>
+);
+/** Times as buttons that start a timer, which public/cook.js does. */
+const Timed = ({ text }: { text: string }) => (
+  <>{timePieces(text).map((t) => (typeof t === "string" ? t : <button type="button" class="time" data-seconds={String(t.seconds)} aria-label={`Start a timer: ${t.text}`}>{t.text}</button>))}</>
 );
 /** The same, with a step's ingredients in bold. */
-const Changed = ({ text }: { text: string }) => (
-  <>{namePieces(text).map((p) => (typeof p === "string" ? <Swapped text={p} /> : <b class="ingredient"><Swapped text={p.name} /></b>))}</>
+const Changed = ({ text, timers }: { text: string; timers?: boolean }) => (
+  <>{namePieces(text).map((p) => (typeof p === "string" ? <Swapped text={p} timers={timers} /> : <b class="ingredient"><Swapped text={p.name} /></b>))}</>
 );
+
+/** The recipe in the size and units asked for, with what Blue Apron replaced. */
+function asShown(recipe: Saved, swaps: Swap[], convection: boolean, size: string, units: string) {
+  const scaled = scaleRecipe(recipe, size);
+  const amounts = withAmounts(recipe, size, units);
+  return { scaled, r: applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps) };
+}
+
+/**
+ * One step at a time, for HomeView: its own cooking view leaves out photos and bold. It has no JSON-LD, so
+ * that view isn't offered here. `back` is the recipe's page. Swiping is scrolling; the rest is public/cook.js.
+ */
+export function CookPage({ recipe, swaps, convection, size, units, back }: { recipe: Saved; swaps: Swap[]; convection: boolean; size: string; units: string; back: string }) {
+  const { r } = asShown(recipe, swaps, convection, size, units);
+  const slides = r.steps.flatMap((s, n) => {
+    const name = s.title || `Step ${n + 1}`;
+    return toSlides([{ ...s, title: name }]).map((slide) => ({ ...slide, name }));
+  });
+  const list = <ul class="checklist">{r.ingredients.map((i) => <li><label><input type="checkbox" data-check={plainAmounts(onlyNew(i))} /><span><Changed text={i} /></span></label></li>)}</ul>;
+  return (
+    <Layout title={r.title} cooking head={<><link rel="stylesheet" href="/cook.css" /><script type="module" src="/cook.js"></script></>}>
+      <div class="slides" role="group" aria-label="Steps" data-cook={`/r/${r.id}/cooked`}>
+        <section class="slide" aria-label="Ingredients">
+          <h1>{r.title}</h1>
+          <p class="facts">{[r.servings, size && SIZES[size].label, r.total_minutes && duration(r.total_minutes)].filter(Boolean).map((f) => <span>{f}</span>)}</p>
+          {list}
+        </section>
+        {slides.map((s, i) => (
+          <section class={s.text.length > (s.image ? 150 : 250) ? "slide long" : "slide"} data-name={s.name}>
+            <div class="slide-top"><h2>{s.title}</h2><small>{i + 1} of {slides.length}</small></div>
+            {s.image ? <div class="with-photo"><p><Changed text={s.text} timers /></p><img src={s.image} alt="" /></div> : <p><Changed text={s.text} timers /></p>}
+          </section>
+        ))}
+      </div>
+      <div class="timer" data-timer hidden>
+        <button type="button" data-step><strong></strong><small></small></button>
+        <button type="button" class="plain" data-more>+1 min</button>
+        <button type="button" data-stop>Stop</button>
+      </div>
+      <div class="bar">
+        <a class="button plain" href={back}>Close</a>
+        <button type="button" class="unseen" data-go="-1">Previous step</button>
+        <div class="chips" data-timers></div>
+        <button type="button" class="unseen" data-go="1">Next step</button>
+        <button type="button" popovertarget="ingredients">Ingredients</button>
+      </div>
+      <div id="ingredients" class="panel" popover="auto">
+        <div class="panel-top"><h2>Ingredients</h2><button type="button" class="plain" popovertarget="ingredients" popovertargetaction="hide">Done</button></div>
+        {list}
+      </div>
+    </Layout>
+  );
+}
 
 /** `usual` is the variant the recipe is saved as: the one you ordered. */
 export function RecipePage({ recipe, usual, swaps, versions, version, convection, size, units, origin, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; swaps: Swap[]; versions: Version[]; version: string; convection: boolean; size: string; units: string; origin: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
-  const scaled = scaleRecipe(recipe, size);
+  const { scaled, r } = asShown(recipe, swaps, convection, size, units);
   const oven = usesOven(recipe.steps);
-  const amounts = withAmounts(recipe, size, units);
-  const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps);
   const variant = r.variant === usual ? "" : r.variant;
   const at = versions.findIndex((v) => v.id === version);
   const link = (size: string, units: string, v = version, way = variant) => {
@@ -320,6 +377,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
                 {" "}<button class="undo">Undo</button>
               </form>
             ))}
+            <p><a class="button" href={link(size, units).replace(`/r/${r.id}`, `/r/${r.id}/cook`)}>Cook step by step</a></p>
             <form method="post" action={`/r/${r.id}/cooked`} class="actions">
               <input type="hidden" name="back" value={link(size, units)} />
               {cooked.times > 0 && <span>{times(cooked.times)}, last <Day time={cooked.last!} zone={zone} /></span>}
@@ -336,7 +394,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
             <p class="actions">{r.loseit
               ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
               : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy name and open Lose It!</a>}</p>
-            <p class="tip">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked.</p>
+            <p class="tip">To cook from HomeView, open this page on your iPhone and hold it near the display. There, Safari offers its own cooking view, and Cook step by step has photos, bold ingredients and timers. Opening it there counts it as cooked.</p>
           </div>
         </div>
         {r.variants.length > 0 && (
@@ -648,6 +706,10 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
         ))}
       </>
     )}
+    <h2>Try system timers</h2>
+    <p>The Cook page has timers of its own, because no web page is known to be able to start the system’s. Try these on HomeView to see whether either opens anything there.</p>
+    <p class="actions"><a class="button plain" href="clock-timer:default">Open the Clock app’s timers</a><a class="button plain" href="shortcuts://run-shortcut?name=Recipe%20Timer&input=text&text=1">Run a shortcut</a></p>
+    <p class="tip">The second one looks for a shortcut named Recipe Timer. If it says there isn’t one, that’s good news: it means shortcuts work there.</p>
     <h2>Backup</h2>
     <p>Saves every recipe, note and delivery to one file. Photos stay on the sites they came from.</p>
     <p><a class="button" href="/backup" download>Download all recipes</a></p>
