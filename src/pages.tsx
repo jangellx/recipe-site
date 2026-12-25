@@ -265,6 +265,15 @@ function asShown(recipe: Saved, swaps: Swap[], convection: boolean, size: string
   return { scaled, r: applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps) };
 }
 
+/** Two circles checked and one still to do, like a list in Reminders. */
+const ListIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle class="full" cx="4.6" cy="4.4" r="3.6" /><path class="tick" d="m3 4.6 1.2 1.2 2-2.5" /><path d="M12 4.4h10" />
+    <circle class="full" cx="4.6" cy="12" r="3.6" /><path class="tick" d="m3 12.2 1.2 1.2 2-2.5" /><path d="M12 12h10" />
+    <circle cx="4.6" cy="19.6" r="2.9" /><path d="M12 19.6h10" />
+  </svg>
+);
+
 /**
  * One step at a time, on any device. HomeView's own cooking view leaves out photos and bold. It has no JSON-LD, so
  * that view isn't offered here. `back` is the recipe's page. Swiping is scrolling; the rest is public/cook.js.
@@ -306,7 +315,7 @@ export function CookPage({ recipe, swaps, convection, size, units, back, cooked 
         <div class="chips" data-timers></div>
         <button type="button" class="plain unseen" data-go="1" aria-label="Next step">›</button>
         <button type="button" class="plain" data-full>Full screen</button>
-        <button type="button" popovertarget="ingredients">Ingredients</button>
+        <button type="button" class="show-list" popovertarget="ingredients" aria-label="Ingredients" title="Ingredients"><ListIcon /></button>
       </div>
       <div id="ingredients" class="panel" popover="auto">
         <div class="panel-top"><h2>Ingredients</h2><button type="button" class="plain" popovertarget="ingredients" popovertargetaction="hide">Done</button></div>

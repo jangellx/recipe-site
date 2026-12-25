@@ -24,7 +24,7 @@ h3 { font-size: 1.0625rem; margin: 0 0 .25rem; }
 small { display: block; color: var(--soft); font-size: .875rem; font-weight: 400; }
 
 button, .button, input, select, textarea { font: inherit; min-height: 2.75rem; border-radius: .7rem; }
-button, .button { display: inline-flex; align-items: center; padding: .4rem 1.1rem; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; cursor: pointer; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; padding: .4rem 1.2rem; border-radius: 2rem; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; cursor: pointer; }
 .button.plain, button.plain, button.danger { background: none; border: 1px solid var(--line); color: var(--accent); }
 button.danger { color: var(--danger); margin-top: 2rem; }
 input, select, textarea { width: 100%; padding: .5rem .8rem; border: 1px solid var(--line); background: var(--page); color: var(--text); }
