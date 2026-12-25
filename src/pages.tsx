@@ -923,6 +923,8 @@ const ChoiceFilters = ({ all }: { all: Choice[] }) => {
 };
 
 const listText = (items: Item[]) => byAisle(items).flatMap((g) => g.items.map((i) => i.label)).join("\n");
+/** What's being made, under a copied list. Reminders doesn't get it, as each line there is something to buy. */
+const madeText = (chosen: Shopping[]) => `\n\nRecipes:\n${chosen.map((r) => `${r.title}, ${SIZES[r.size].label}`).join("\n")}`;
 /** Runs the shortcut that scripts/shortcut.ts makes, by its name. What follows is the list. */
 const REMIND = "shortcuts://run-shortcut?name=Send%20to%20Reminders&input=text&text=";
 
@@ -944,7 +946,7 @@ export const ShoppingPage = ({ chosen, items, all, choosing, list, lastSize, zon
     {!choosing && items.length > 0 && (
       <>
         <div class="actions">
-          <button type="button" class="plain" data-list data-copy={listText(items)}>Copy List</button>
+          <button type="button" class="plain" data-list data-after={madeText(chosen)} data-copy={listText(items) + madeText(chosen)}>Copy List</button>
           <section class="real-site"><a class="button plain" data-list href={`${REMIND}${encodeURIComponent(listText(items))}`}>Send to Reminders</a></section>
         </div>
         <p class="tip">Check anything you already have, and it’s left out. Similar items next to each other may be the same thing.</p>
@@ -973,19 +975,6 @@ export const ShoppingPage = ({ chosen, items, all, choosing, list, lastSize, zon
             </ol>
           </details>
         </section>
-        <h2>Recipes</h2>
-        <ul class="devices">
-          {chosen.map((r) => (
-            <li>
-              <a href={`/r/${r.id}${r.size || r.chosen ? `?${new URLSearchParams(Object.entries({ size: r.size, variant: r.chosen }).filter(([, v]) => v))}` : ""}`}>{r.title}</a>
-              <form method="post" action="/shopping/add" class="row">
-                <input type="hidden" name="id" value={r.id} /><input type="hidden" name="variant" value={r.chosen} />
-                <select name="size" aria-label={`Size of ${r.title}`} data-submit>{Object.entries(SIZES).map(([key, s]) => <option value={key} selected={key === r.size}>{s.label}</option>)}</select>
-              </form>
-              <form method="post" action="/shopping/remove"><input type="hidden" name="id" value={r.id} /><button class="plain">Remove</button></form>
-            </li>
-          ))}
-        </ul>
       </>
     )}
     {!choosing && !items.length && <p>Nothing yet. <a href="/shopping?by=choose">Choose what you’re making</a>, and everything you need is added up here.</p>}

@@ -255,7 +255,7 @@ if (boxes.length) {
     const list = boxes.filter((b) => !b.checked).map((b) => b.dataset.label).join("\n");
     for (const el of document.querySelectorAll("[data-list]")) {
       if (el.href) el.href = el.href.replace(/&text=.*$/, `&text=${encodeURIComponent(list)}`);
-      else el.dataset.copy = list;
+      else el.dataset.copy = list + el.dataset.after;
     }
   };
   leaveOut();

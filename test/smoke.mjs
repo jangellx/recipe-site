@@ -469,7 +469,8 @@ assert.match(await page$(), /On your shopping list/);
   const before = Object.fromEntries(had.map((id) => [id, sizeOf(html, id)]));
   let now = await pick({ ...before, [one]: "double", [two]: "nonsense" });
   assert.deepEqual([sizeOf(now, one), sizeOf(now, two)], ["double", ""]);
-  assert.match(await see("list"), new RegExp(`/r/${one}\\?size=double`));
+  assert.match(await see("list"), /data-copy="[^"]*\n\nRecipes:\n[^"]*, 2×/);
+  assert.doesNotMatch(await see("list"), /href="shortcuts:[^"]*Recipes%3A|<h2>Recipes/);
   // The size picked last is where the next recipe starts, unless it came from a recipe's own page.
   const other = [...now.matchAll(/name="pick" value="(\w+)"/g)].map((m) => m[1]).find((id) => ![...had, one, two].includes(id));
   const was = sizeOf(now, other);
@@ -556,9 +557,9 @@ assert.match(await page$(), /On your shopping list/);
   assert.equal(res.status, 422);
   assert.match(await res.text(), /isn’t a photo/);
 }
-assert.match(await (await go("/shopping")).text(), new RegExp(`${path}\\?size=double`));
+assert.match(await (await go("/shopping?by=choose")).text(), new RegExp(`name="size_${path.slice(3)}"(?:(?!</select>)[^])*value="double" selected`));
 await go("/shopping/remove", { form: { id: path.slice(3) } });
-assert.ok(!(await (await go("/shopping")).text()).includes(`${path}?`));
+assert.ok(!(await (await go("/shopping?by=choose")).text()).includes(`value="${path.slice(3)}" checked`));
 
 // The backup has everything.
 const backup = await go("/backup");
