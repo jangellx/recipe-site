@@ -443,6 +443,17 @@ await go("/shopping/add", { form: { id: path.slice(3), size: "double", back: `${
 assert.match(await page$(), /On your shopping list/);
 assert.match(await (await go("/shopping")).text(), /href="shortcuts:[^]*data-find[^]*data-filters/);
 {
+  // The Add page's tabs. The orders page's message comes with the bookmark's instructions.
+  const tab = async (q) => { const html = await (await go(`/add${q}`)).text(); return [html.match(/aria-current="page">([^<]*)/)[1], html.match(/<h2>[^<]*/g).length, /id="from-bookmark"/.test(html)]; };
+  assert.deepEqual(await tab(""), ["Web address", 1, true]);
+  assert.deepEqual(await tab("?by=manual"), ["Manually", 2, true]);
+  assert.deepEqual(await tab("?from=nothing"), ["Manually", 2, true]);
+  assert.deepEqual(await tab("?by=photo"), ["Photo", 1, true]);
+  assert.deepEqual(await tab("?by=bookmark"), ["Bookmark", 1, true]);
+  assert.deepEqual(await tab("?from=orders"), ["Bookmark", 1, true]);
+  assert.deepEqual(await tab("?by=constructor"), ["Web address", 1, true]);
+}
+{
   // Changing one ingredient: beside the recipe, only on the list, then in the recipe.
   const say = `Swap ${tag}`;
   const added = (await go("/new", { form: { title: say, type: "Main", ingredients: "8 corn tortillas\n1 cup salsa", steps: "Warm the corn tortillas." } })).headers.get("location").split("?")[0];

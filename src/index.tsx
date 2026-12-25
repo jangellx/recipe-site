@@ -20,7 +20,7 @@ import { fromBase64, ownPhotosFirst, saveUploads, tidyUploads, withUploads } fro
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
 import { chooseVariant, withVariants, type Offered } from "./variants";
 import { localDate } from "./weeks";
-import { AddPage, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, SettingsPage, ShoppingPage, SORTS, type Mail, type PhotoRead, type Same, type Saved, type Session } from "./pages";
+import { AddPage, isAddTab, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, SettingsPage, ShoppingPage, SORTS, type Mail, type PhotoRead, type Same, type Saved, type Session } from "./pages";
 
 type Env = {
   DB: D1Database;
@@ -538,7 +538,8 @@ app.post("/shopping/choose", async (c) => {
 
 // ---------- Import ----------
 
-app.get("/add", (c) => c.html(<AddPage origin={new URL(c.req.url).origin}
+const addTab = (by?: string) => (isAddTab(by) ? by : "");
+app.get("/add", (c) => c.html(<AddPage origin={new URL(c.req.url).origin} by={addTab({ orders: "bookmark", nothing: "manual" }[c.req.query("from") ?? ""] ?? c.req.query("by"))}
   error={{ nothing: "There was no recipe to add on that page.", orders: "No upcoming orders were found on that page. If it was still loading, try again in a moment." }[c.req.query("from") ?? ""]} />));
 
 app.post("/add", async (c) => {
@@ -574,7 +575,7 @@ async function showDraft(c: Context<App>, text: string, photo?: PhotoRead) {
 app.post("/add/photo", async (c) => {
   const files = (await c.req.formData()).getAll("pages").filter((f): f is File => typeof f !== "string" && (f as File).size > 0);
   const read = await readPhotos(c.env.AI, files);
-  if ("error" in read) return c.html(<AddPage origin={new URL(c.req.url).origin} error={read.error} />, 422);
+  if ("error" in read) return c.html(<AddPage origin={new URL(c.req.url).origin} by="photo" error={read.error} />, 422);
   return showDraft(c, read.text, read);
 });
 
@@ -597,7 +598,7 @@ app.post("/add/:step{preview|page}", async (c) => {
   const form = await c.req.formData();
   const page = String(form.get("page"));
   const { recipes, order, missing } = readBookmark(page);
-  if (!recipes.length) return c.html(<AddPage origin={new URL(c.req.url).origin} error="That page has no recipe data to import. You can add it manually instead." />, 422);
+  if (!recipes.length) return c.html(<AddPage origin={new URL(c.req.url).origin} by="manual" error="That page has no recipe data to import. You can add it manually instead." />, 422);
 
   const zone = timeZone(c);
   const saved = await loadSaved(c.env.DB);

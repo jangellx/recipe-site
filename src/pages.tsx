@@ -645,32 +645,45 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
   );
 }
 
-export const AddPage = ({ origin, address, error }: { origin: string; address?: string; error?: string }) => (
+const ADD_TABS = { "": "Web address", photo: "Photo", bookmark: "Bookmark", manual: "Manually" };
+export type AddTab = keyof typeof ADD_TABS;
+export const isAddTab = (by = ""): by is AddTab => Object.hasOwn(ADD_TABS, by);
+
+export const AddPage = ({ origin, by = "", address, error }: { origin: string; by?: AddTab; address?: string; error?: string }) => (
   <Layout title="Add recipe">
     <h1>Add recipe</h1>
     {error && <p class="notice error" role="alert">{error}</p>}
     <form method="post" action="/add/preview" id="from-bookmark" hidden><input type="hidden" name="page" /></form>
+    <nav class="tabs" aria-label="Ways to add a recipe">
+      {Object.entries(ADD_TABS).map(([key, label]) => <a href={key ? `/add?by=${key}` : "/add"} aria-current={key === by ? "page" : undefined}>{label}</a>)}
+    </nav>
     {/* The demo turns off what's in a "real-site" section, and says so. */}
-    <section class="real-site">
+    {by === "" && <section class="real-site">
+    <h2>From a web address</h2>
     <form method="post" action="/add" class="search">
       <input name="url" inputmode="url" autocapitalize="off" autocomplete="off" required value={address} placeholder="Paste a recipe’s web address" aria-label="Recipe web address" />
       <button>Import</button>
     </form>
-    </section>
-    <section class="real-site">
+    <p class="tip">For Blue Apron and other sites that only show their pages in a browser, use the <a href="/add?by=bookmark">bookmark</a>.</p>
+    </section>}
+    {by === "manual" && <>
+    <h2>Paste a recipe as text</h2>
+    <form method="post" action="/add/text" class="edit paste">
+      <textarea name="text" rows={7} required aria-label="Recipe text" placeholder="Paste a whole recipe, such as one from ChatGPT or Claude, or an email from Blue Apron about a changed ingredient"></textarea>
+      <p class="actions"><button>Import text</button></p>
+    </form>
+    <h2>Type it in yourself</h2>
+    <p><a class="button plain" href="/new">Start with a blank recipe</a></p>
+    </>}
+    {by === "photo" && <section class="real-site">
     <h2>Read a recipe from a photo</h2>
     <form method="post" action="/add/photo" class="edit paste" enctype="multipart/form-data">
       <label>A cookbook page, a recipe card or a screenshot<small>One recipe at a time. If it’s on two pages, choose both photos.</small><input type="file" name="pages" accept="image/jpeg,image/png,image/webp" multiple required data-pages /></label>
       <p class="actions"><button data-busy="Reading… up to a minute">Read photo</button></p>
       <p class="tip">Cloudflare’s AI reads it. You check the result against the photo before anything is saved.</p>
     </form>
-    </section>
-    <h2>Paste a recipe as text</h2>
-    <form method="post" action="/add/text" class="edit paste">
-      <textarea name="text" rows={7} required aria-label="Recipe text" placeholder="Paste a whole recipe, such as one from ChatGPT or Claude, or an email from Blue Apron about a changed ingredient"></textarea>
-      <p class="actions"><button>Import text</button><a href="/new">Add manually</a></p>
-    </form>
-    <div class="apart">
+    </section>}
+    {by === "bookmark" && <div class="bookmark-help">
     <section class="real-site">
     <h2>Adding from Blue Apron and other protected sites</h2>
     <p>Some sites only show their pages in a browser. For those, use this bookmark while you’re looking at the recipe.</p>
@@ -692,7 +705,7 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
     <p>For a whole Blue Apron order, use the bookmark instead. If your Mac shares its bookmarks through iCloud, it’s in Safari on your iPhone too.</p>
     </div>
     </section>
-    </div>
+    </div>}
   </Layout>
 );
 

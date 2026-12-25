@@ -81,7 +81,7 @@ Then open the site and sign in with the emailed code (**You**). On HomeView, do 
 
 ### 9. Optional
 
-- **iPhone share menu:** on a Mac, `npm run shortcut` and then `npm run deploy`. The Add page has a link to it. This also makes Send to Reminders, for the shopping list.
+- **iPhone share menu:** on a Mac, `npm run shortcut` and then `npm run deploy`. The Add page has a link to it, under Bookmark. This also makes Send to Reminders, for the shopping list.
 - **Blue Apron's emails about changed ingredients:** see Changed ingredients in the README. It needs your own domain.
 
 ## Later

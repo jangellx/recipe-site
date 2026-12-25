@@ -61,7 +61,7 @@ A recipe can often be ordered several ways, such as with chorizo or without meat
 
 Blue Apron emails you when it replaces an ingredient. `src/swaps.ts` reads those emails and crosses out the original beside the new one. A change counts for the delivery it was sent about, so ordering the recipe again later brings the original back.
 
-An email can be pasted on the Add page, or forwarded: the Worker's `email` handler takes mail sent to the address in the `mail_address` setting and rejects the rest. That needs a Cloudflare Email Routing rule for a subdomain. The main page says what each one did until you dismiss it, and the latest 20 can be read on the Devices page.
+An email can be pasted on the Add page, under Manually, or forwarded: the Worker's `email` handler takes mail sent to the address in the `mail_address` setting and rejects the rest. That needs a Cloudflare Email Routing rule for a subdomain. The main page says what each one did until you dismiss it, and the latest 20 can be read on the Devices page.
 
 ## Your own changes
 
