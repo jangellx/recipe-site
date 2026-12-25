@@ -15,7 +15,7 @@ for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/settings", "/r/
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
 }
-for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/add/photo", "/r/abc/delete", "/r/abc/change", "/r/abc/photo", "/settings", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
+for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/add/photo", "/r/abc/delete", "/r/abc/change", "/view", "/r/abc/photo", "/settings", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
   assert.equal((await go(path, { form: { a: "1" }, signedIn: false })).status, 401, path);
 }
 
@@ -138,7 +138,7 @@ await go(`${last}/delete`, { form: { a: "1" } });
   assert.equal(both.match(/Changed by Blue Apron:/g).length, 2);
   assert.equal(both.match(/class="note">[^]*?Cook it to 165°F\./g)?.length, 1);
   await email(to, "Your confirmation code is 1234");
-  const devices = await (await go("/devices")).text();
+  const devices = await (await go("/devices?by=mail")).text();
   assert.match(devices, new RegExp(`Smoke mail ${tag}[^]*no ingredient change found[^]*code is 1234[^]*Smoke mail ${tag}[^]*recipe updated`));
   // The main page says what each email did until it's dismissed.
   await email(to, mail.replace("Smoke v", "Unknown"));
@@ -451,6 +451,18 @@ assert.match(await page$(), /On your shopping list/);
   for (const html of [list, choose]) {
     assert.equal(Number(html.match(/Shopping List <span class="count">(\d+)/)[1]), list.match(/data-item=/g).length);
     assert.equal(Number(html.match(/data-picked="[^"]*">(\d+)/)[1]), choose.match(/name="pick"[^>]* checked/g).length);
+  }
+}
+{
+  // Grid or list, for each page. The device is new, so both start as a grid.
+  const view = async (path) => (await (await go(path)).text()).match(/data-view="(\w+)"/)[1];
+  assert.deepEqual([await view("/"), await view("/shopping?by=choose")], ["grid", "grid"]);
+  await go("/view", { form: { page: "shopping", list: "1" } });
+  assert.deepEqual([await view("/"), await view("/shopping?by=choose")], ["grid", "list"]);
+  assert.equal((await go("/view", { form: { page: "constructor", list: "1" } })).status, 404);
+  // The Devices page's tabs each have only their own part.
+  for (const [by, has] of [["", "Signed-in devices"], ["backup", "Download everything"], ["timers", "Try system timers"], ["nonsense", "Signed-in devices"]]) {
+    assert.deepEqual([...(await (await go(`/devices?by=${by}`)).text()).matchAll(/<h2>([^<]*)/g)].map((m) => m[1]), [has]);
   }
 }
 {

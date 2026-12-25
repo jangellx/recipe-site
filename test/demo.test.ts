@@ -25,7 +25,7 @@ const go = async (path: string, form?: Record<string, string>, origin = new URL(
 const page = async (path: string) => (await go(path)).text();
 
 test("every page's own addresses stay in the demo's folder", async () => {
-  for (const path of ["", "add", "add?by=photo", "add?by=bookmark", "add?by=manual", "new", "settings", "devices", "shopping", "shopping?by=list", "?q=lemon", "r/sample1", "r/sample1/cook", "r/sample1/edit"]) {
+  for (const path of ["", "add", "add?by=photo", "add?by=bookmark", "add?by=manual", "new", "settings", "devices", "devices?by=mail", "devices?by=backup", "devices?by=timers", "shopping", "shopping?by=choose", "shopping?by=list", "?q=lemon", "r/sample1", "r/sample1/cook", "r/sample1/edit"]) {
     const res = await go(path);
     assert.equal(res.status, 200, path);
     const html = await res.text();
@@ -97,11 +97,19 @@ test("an ingredient can be changed, on the list alone and in the recipe", async 
   assert.doesNotMatch(await page("r/sample2"), /zebras/);
 });
 
+test("a page remembers whether it shows a list", async () => {
+  assert.match(await page(""), /data-view="grid"/);
+  await go("view", { page: "library", list: "1" });
+  assert.match(await page(""), /data-view="list"/);
+  assert.match(await page("shopping?by=choose"), /data-view="grid"/);
+  await go("view", { page: "library", list: "0" });
+});
+
 test("what only a real site can do is shown, but turned off", async () => {
   const add = await page("add");
   assert.match(add, /not in this demo:<\/p><section class="real-site" inert><h2>From a web address<\/h2><form[^>]* class="search"/);
   assert.match(await page("add?by=photo"), /<section class="real-site" inert><h2>Read a recipe from a photo/);
   assert.match(await page("add?by=bookmark"), /<section class="real-site" inert><h2>Adding from Blue Apron[\s\S]*Save Recipe<\/a>/);
-  assert.match(await page("devices"), /<section class="real-site" inert><h2 id="mail">[\s\S]*recipes@example\.com/);
-  for (const path of ["add", "add?by=photo", "add?by=bookmark", "add?by=manual", "devices"]) assert.doesNotMatch(await page(path), /class="real-site">/);
+  assert.match(await page("devices?by=mail"), /<section class="real-site" inert><h2>Emails[\s\S]*recipes@example\.com/);
+  for (const path of ["add", "add?by=photo", "add?by=bookmark", "add?by=manual", "devices", "devices?by=mail"]) assert.doesNotMatch(await page(path), /class="real-site">/);
 });

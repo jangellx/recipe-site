@@ -109,6 +109,18 @@ const FROM_BLUE_APRON = "source_url LIKE 'https://www.blueapron.com/%'";
 // Most Blue Apron recipes are cooked once, so outside their tab only favorites are listed. A search or "30 min or less" finds them all.
 const LISTED = `(favorite = 1 OR NOT ${FROM_BLUE_APRON})`;
 
+/** What a card shows. */
+const CARDS = "SELECT id, title, source_url, image, type, total_minutes, nutrition->>'calories' AS calories, created_at, favorite, add_count, (SELECT COUNT(*) FROM cooked WHERE recipe_id = recipes.id) AS cooked FROM recipes";
+/** Whether this device shows a page's recipes as a list. */
+const listView = (c: Context<App>) => c.env.DB.prepare("SELECT library_list, shopping_list FROM sessions WHERE id = ?").bind(c.get("session"));
+app.post("/view", async (c) => {
+  const form = await c.req.formData();
+  const page = String(form.get("page"));
+  if (page !== "library" && page !== "shopping") return c.notFound();
+  await c.env.DB.prepare(`UPDATE sessions SET ${page}_list = ? WHERE id = ?`).bind(form.get("list") === "1" ? 1 : 0, c.get("session")).run();
+  return c.redirect(safeNext(c.req.header("Referer"), new URL(c.req.url).origin), 303);
+});
+
 app.get("/", async (c) => {
   const q = (c.req.query("q") ?? "").trim();
   const type = c.req.query("type") ?? "";
@@ -123,20 +135,20 @@ app.get("/", async (c) => {
   const score = terms.map((_, i) => `(instr(lower(title), ?${i + 3}) > 0 OR instr(lower(ingredients), ?${i + 3}) > 0 OR instr(lower(notes), ?${i + 3}) > 0)`).join(" + ") || "1";
   const order = weekly ? "date, title COLLATE NOCASE" : (Object.hasOwn(SORTS, sort) ? SORTS[sort] : SORTS.added).sql;
   const db = c.env.DB;
-  const cards = "SELECT id, title, source_url, image, type, total_minutes, nutrition->>'calories' AS calories, created_at, favorite, add_count, (SELECT COUNT(*) FROM cooked WHERE recipe_id = recipes.id) AS cooked FROM recipes";
-  const [recent, used, types, anyBlueApron, all, mail] = await db.batch<any>([
-    db.prepare(`${cards} WHERE last_used_at IS NOT NULL ORDER BY last_used_at DESC LIMIT 6`),
-    db.prepare(`${cards} WHERE use_count > 0 ORDER BY use_count DESC, last_used_at DESC LIMIT 6`),
+  const [recent, used, types, anyBlueApron, all, mail, view] = await db.batch<any>([
+    db.prepare(`${CARDS} WHERE last_used_at IS NOT NULL ORDER BY last_used_at DESC LIMIT 6`),
+    db.prepare(`${CARDS} WHERE use_count > 0 ORDER BY use_count DESC, last_used_at DESC LIMIT 6`),
     db.prepare(`SELECT type, SUM(${LISTED}) AS count FROM recipes GROUP BY type`),
     db.prepare(`SELECT 1 FROM recipes WHERE ${FROM_BLUE_APRON} LIMIT 1`),
     // By week, a recipe is listed once for each of its deliveries.
-    db.prepare(`${cards.replace(" FROM recipes", `, ${score} AS score${weekly ? `, date AS delivery, deliveries.cycle, CASE WHEN ${FROM_BLUE_APRON} THEN EXISTS (SELECT 1 FROM cooked WHERE recipe_id = recipes.id AND (deliveries.cycle IS NULL OR cooked.cycle = deliveries.cycle)) END AS done` : ""} FROM recipes${weekly ? " LEFT JOIN deliveries ON deliveries.recipe_id = recipes.id" : ""}`)}
+    db.prepare(`${CARDS.replace(" FROM recipes", `, ${score} AS score${weekly ? `, date AS delivery, deliveries.cycle, CASE WHEN ${FROM_BLUE_APRON} THEN EXISTS (SELECT 1 FROM cooked WHERE recipe_id = recipes.id AND (deliveries.cycle IS NULL OR cooked.cycle = deliveries.cycle)) END AS done` : ""} FROM recipes${weekly ? " LEFT JOIN deliveries ON deliveries.recipe_id = recipes.id" : ""}`)}
       WHERE (?1 = '' OR type = ?1) AND favorite >= ?2 AND ${score} > 0
       ${blueApron ? `AND ${FROM_BLUE_APRON}` : q || quick ? "" : `AND ${LISTED}`}
       ${quick ? "AND COALESCE(total_minutes, prep_minutes + cook_minutes) BETWEEN 1 AND 30" : ""}
       ORDER BY ${terms.length > 1 ? "score DESC, " : ""}${order}`).bind(type, favorites ? 1 : 0, ...terms),
     // An email about a recipe that's since been deleted has nothing left to say.
     db.prepare("SELECT mail.*, title FROM mail LEFT JOIN recipes ON recipes.id = result WHERE seen = 0 AND (title IS NOT NULL OR result IN ('', 'waiting')) ORDER BY mail.id DESC"),
+    listView(c),
   ]);
   const count = (name: string) => Math.max(0, parseInt(c.req.query(name) ?? "", 10) || 0);
   const [added, again, placed, removed] = ["added", "again", "placed", "removed"].map(count);
@@ -148,7 +160,7 @@ app.get("/", async (c) => {
   ].filter(Boolean).join(" ");
   const news = mail.results.map((m: Mail & { title: string | null }) => ({ ...m, changes: readChanges(m.text) }));
   return c.html(
-    <LibraryPage notice={notice} news={news} q={q} type={type} sort={sort} favorites={favorites} quick={quick} terms={terms.length} blueApron={blueApron} hasBlueApron={anyBlueApron.results.length > 0} show={c.req.query("show") ?? ""} zone={timeZone(c)} types={types.results} recipes={all.results}
+    <LibraryPage notice={notice} news={news} q={q} type={type} sort={sort} favorites={favorites} quick={quick} terms={terms.length} blueApron={blueApron} hasBlueApron={anyBlueApron.results.length > 0} show={c.req.query("show") ?? ""} zone={timeZone(c)} types={types.results} list={view.results[0]?.library_list === 1} recipes={all.results}
       recent={filtered ? [] : recent.results} used={filtered ? [] : used.results} />,
   );
 });
@@ -496,12 +508,13 @@ const dropListChanges = (db: D1Database) => db.prepare("DELETE FROM changes WHER
 
 app.get("/shopping", async (c) => {
   const by = c.req.query("by");
-  const [chosen, all, swaps, dates, own] = await c.env.DB.batch<any>([
+  const [chosen, all, swaps, dates, own, view] = await c.env.DB.batch<any>([
     c.env.DB.prepare("SELECT recipes.*, size, shopping.variant AS chosen FROM shopping JOIN recipes ON id = recipe_id ORDER BY title COLLATE NOCASE"),
-    c.env.DB.prepare(`SELECT id, title, type, favorite, ${FROM_BLUE_APRON} AS blueApron, COALESCE(total_minutes, prep_minutes + cook_minutes) BETWEEN 1 AND 30 AS quick FROM recipes ORDER BY title COLLATE NOCASE`),
+    c.env.DB.prepare(`${CARDS.replace(" FROM recipes", `, ${FROM_BLUE_APRON} AS blueApron, COALESCE(total_minutes, prep_minutes + cook_minutes) BETWEEN 1 AND 30 AS quick FROM recipes`)} ORDER BY title COLLATE NOCASE`),
     c.env.DB.prepare("SELECT * FROM swaps WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY id"),
     c.env.DB.prepare("SELECT * FROM deliveries WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY date"),
     c.env.DB.prepare("SELECT * FROM changes WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY line"),
+    listView(c),
   ]);
   const today = localDate(now(), timeZone(c));
   const recipes = chosen.results.map((r: Row & { size: string; chosen: string }) => {
@@ -514,7 +527,7 @@ app.get("/shopping", async (c) => {
     const recipe = applySwaps(scaleRecipe(made.recipe, r.size), activeSwaps(of<Swap>(swaps.results), of<{ date: string }>(dates.results).map((d) => d.date), today));
     return { ...recipe, ingredients: recipe.ingredients.map(onlyNew), lines, instead: lines.map((l, n) => (l.now === l.was ? "" : before[n])), size: r.size, chosen: r.chosen };
   });
-  return c.html(<ShoppingPage chosen={recipes} items={shoppingList(recipes)} all={all.results} choosing={by === "choose" || (by !== "list" && !recipes.length)} />);
+  return c.html(<ShoppingPage chosen={recipes} items={shoppingList(recipes)} all={all.results} list={view.results[0]?.shopping_list === 1} zone={timeZone(c)} choosing={by === "choose" || (by !== "list" && !recipes.length)} />);
 });
 app.post("/shopping/add", async (c) => {
   const form = await c.req.formData();
@@ -650,7 +663,8 @@ app.get("/devices", async (c) => {
     c.env.DB.prepare("SELECT value FROM settings WHERE key = 'mail_address'"),
     c.env.DB.prepare("SELECT * FROM mail ORDER BY id DESC"),
   ]);
-  return c.html(<DevicesPage sessions={sessions.results as Session[]} address={address.results[0]?.value ?? ""} mail={mail.results as Mail[]} current={c.get("session")} zone={timeZone(c)} />);
+  const [by, mailTo] = [c.req.query("by") ?? "", address.results[0]?.value ?? ""];
+  return c.html(<DevicesPage by={["backup", "timers"].includes(by) || (by === "mail" && mailTo) ? by : ""} sessions={sessions.results as Session[]} address={mailTo} mail={mail.results as Mail[]} current={c.get("session")} zone={timeZone(c)} />);
 });
 app.post("/devices/sign-out", async (c) => {
   const id = String((await c.req.formData()).get("id"));

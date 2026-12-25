@@ -6,7 +6,7 @@ document.addEventListener("submit", (e) => {
 
 // A double click would count a recipe as added twice.
 document.addEventListener("submit", (e) => {
-  if (e.defaultPrevented || e.target.matches(".favorite")) return;
+  if (e.defaultPrevented || e.target.matches(".favorite, .view")) return;
   if (e.target.dataset.sent) e.preventDefault();
   e.target.dataset.sent = "1";
 });
@@ -181,6 +181,17 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
+// Changes between cards and a list in place, so recipes you've checked stay checked.
+document.addEventListener("submit", async (e) => {
+  if (!e.target.matches(".view") || !e.submitter) return;
+  e.preventDefault();
+  const list = e.submitter.value;
+  document.querySelector("[data-view]").dataset.view = list === "1" ? "list" : "grid";
+  for (const b of e.target.querySelectorAll("button")) b.setAttribute("aria-pressed", b === e.submitter);
+  // If it isn't remembered, it's still shown this time.
+  await fetch(e.target.action, { method: "POST", body: new URLSearchParams({ page: e.target.elements.page.value, list }), redirect: "manual" }).catch(() => {});
+});
+
 // HomeView's Safari says it's an iPhone, but its screen is smaller than any phone's or tablet's:
 // 1088 x 1088 pixels, so 544 points at 2x, where the shortest iPhone is 568. Opening a recipe there counts it as cooked. A page that
 // Safari brings back by itself doesn't count, nor one it loads before you go to it.
@@ -268,16 +279,17 @@ if (choose) {
 const find = document.querySelector("[data-find]");
 if (find) {
   const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const rows = [...document.querySelectorAll(".found li")];
+  const rows = [...document.querySelectorAll(".choices li")];
   const on = {}; // The filters that are on, such as { type: "Main" }
   const filter = () => {
     const words = plain(find.value).split(/\s+/).filter(Boolean);
     let matches = 0;
     for (const row of rows) {
-      const match = words.every((w) => plain(row.textContent).includes(w)) && Object.entries(on).every(([kind, value]) => row.dataset[kind] === value);
+      const match = words.every((w) => plain(row.querySelector("strong").textContent).includes(w)) && Object.entries(on).every(([kind, value]) => row.dataset[kind] === value);
       if (match) matches++;
       row.hidden = !match && !row.querySelector("input").checked;
     }
+    for (const g of document.querySelectorAll("[data-group]")) g.hidden = !g.querySelector("li:not([hidden])");
     document.querySelector("[data-none]").hidden = matches > 0;
   };
   const filters = document.querySelector("[data-filters]");

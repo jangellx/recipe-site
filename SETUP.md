@@ -87,7 +87,7 @@ Then open the site and sign in with the emailed code (**You**). On HomeView, do 
 ## Later
 
 - **Update:** `git pull`, `npm install`, `npm run db:migrate:remote`, `npm run deploy`, in that order.
-- **Back up:** Settings, See signed-in devices, Download all recipes.
+- **Back up:** Settings, the link to devices and backup, Backup.
 - **Remove everything:** delete the Worker and the database in Workers & Pages, and the application in Zero Trust.
 
 ## If something's wrong

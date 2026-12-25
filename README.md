@@ -130,6 +130,10 @@ A recipe is matched by its source address, so adding it again only moves its dat
 - **Save Recipe**, for the Share menu, does what the bookmark does. Run the command after changing `src/bookmark.ts`, then add the shortcut to the iPhone again.
 - **Send to Reminders** gets the shopping list from the page as text and adds each line to a list in Reminders. The page has the steps for setting it up. What's checked on the page is left out.
 
+## Grid and list
+
+The library and Choose Recipes can each show cards or a list. Every device remembers its own choice, in its row in `sessions`.
+
 ## Settings
 
 Settings turns parts of the site on or off for every device: the Lose It! button, the tip about HomeView, and the convection oven. They're listed in `src/settings.ts`, and the page is made from that list.
@@ -142,7 +146,7 @@ Settings turns parts of the site on or off for every device: the Lose It! button
 
 ## Backup
 
-Settings, then the link to devices and backup, then Download all recipes. The file has every recipe, delivery and version, in the same shape as the database tables. Photos you added yourself aren't in it.
+Settings, then the link to devices and backup, then Backup. The file has every recipe, delivery and version, in the same shape as the database tables. Photos you added yourself aren't in it.
 
 ## License
 

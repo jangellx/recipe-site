@@ -41,10 +41,10 @@ input, select, textarea { width: 100%; padding: .5rem .8rem; border: 1px solid v
 .types a[aria-current], .filters [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); gap: 1.25rem 1rem; }
-.cards a { display: block; color: inherit; text-decoration: none; line-height: 1.3; }
+.cards a, .cards label { display: block; cursor: pointer; color: inherit; text-decoration: none; line-height: 1.3; }
 .cards img, .no-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .9rem; background: var(--panel); display: grid; margin-bottom: .5rem; }
 .no-photo { place-items: center; font-size: 3rem; font-weight: 700; color: var(--accent); }
-.cards a:hover strong { text-decoration: underline; }
+.cards a:hover strong, .cards label:hover strong { text-decoration: underline; }
 
 .notice { background: var(--panel); border-radius: .9rem; padding: .8rem 1rem; }
 .notice p { margin-top: 0; }
@@ -231,3 +231,32 @@ ins { text-decoration: none; font-weight: 600; }
 .heading h1, .heading .actions, .heading form { margin: 0; }
 .count { padding: .1rem .5rem; margin-left: .15rem; border-radius: 1rem; background: var(--panel); font-size: .8125rem; font-weight: 600; }
 .tabs + .actions { margin: 0; }
+.cards .about, .cards strong { display: block; }
+
+/* The Grid and List switch. Beside the filters where there's room, below them where there isn't. */
+.bar { display: flex; flex-wrap: wrap; align-items: start; justify-content: end; gap: 0 1rem; }
+.bar .filters { flex: 1 1 24rem; }
+.view { display: flex; margin: .75rem 0; border-radius: 2rem; background: var(--panel); }
+.view button { min-height: 0; width: 3rem; height: 2.5rem; padding: 0; justify-content: center; border-radius: 2rem; background: none; color: var(--accent); }
+.view button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.view svg { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.choices li[hidden], [data-group][hidden] { display: none; }
+[data-view="grid"] .choices input { position: absolute; top: .6rem; right: .6rem; width: 1.9rem; height: 1.9rem; }
+[data-view="grid"] .choices label:has(:checked) :is(img, .no-photo) { outline: 4px solid var(--accent); outline-offset: 2px; }
+
+[data-view="list"] .cards { display: block; overflow: visible; padding: 0; }
+[data-view="list"] .cards li { display: flex; flex-flow: row wrap; align-items: center; gap: .25rem .5rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+[data-view="list"] .cards li[hidden] { display: none; }
+[data-view="list"] .cards :is(a, label) { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: .9rem; }
+[data-view="list"] .cards :is(img, .no-photo) { flex: none; width: 5rem; margin: 0; border-radius: .6rem; }
+[data-view="list"] .about { flex: 1; min-width: 0; }
+[data-view="list"] .about small { display: inline; }
+[data-view="list"] .about small + small::before { content: "\00a0· "; }
+[data-view="list"] .cards :is(.favorite, .copy-name) { position: static; }
+[data-view="list"] .cook { margin: 0; padding: 0; }
+@media (max-width: 40rem) {
+  .view { margin: 0; }
+  [data-view="list"] .copy-name { display: none; } /* It's on the recipe's own page too. */
+  [data-view="list"] .cook { flex-basis: 100%; padding-left: 5.9rem; }
+}

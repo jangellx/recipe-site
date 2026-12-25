@@ -107,17 +107,25 @@ const Favorite = ({ recipe: r }: { recipe: Pick<Saved, "id" | "title" | "favorit
 
 const times = (n: number) => `Cooked ${n === 1 ? "once" : `${n} times`}`;
 
+/** What a card or a row of a list says about a recipe. */
+const About = ({ recipe: r, zone }: { recipe: Card; zone: string }) => (
+  <>
+    {r.image ? <img src={r.image} alt="" loading="lazy" /> : <span class="no-photo"><MealPicture type={r.type} /></span>}
+    <span class="about">
+      <strong>{r.title}</strong>
+      <small>{[r.type, r.total_minutes && duration(r.total_minutes), r.calories && `${r.calories} cal`].filter(Boolean).join(", ")}</small>
+      <small><Added recipe={r} zone={zone} /></small>
+      {r.cooked > 0 && <small>{times(r.cooked)}</small>}
+    </span>
+  </>
+);
+
+/** The stylesheet makes these rows or cards, going by the nearest `data-view`. */
 const Cards = ({ recipes, zone, row }: { recipes: Card[]; zone: string; row?: boolean }) => (
   <ul class={row ? "cards row-of-cards" : "cards"}>
     {recipes.map((r) => (
       <li>
-        <a href={`/r/${r.id}`}>
-          {r.image ? <img src={r.image} alt="" loading="lazy" /> : <span class="no-photo"><MealPicture type={r.type} /></span>}
-          <strong>{r.title}</strong>
-          <small>{[r.type, r.total_minutes && duration(r.total_minutes), r.calories && `${r.calories} cal`].filter(Boolean).join(", ")}</small>
-          <small><Added recipe={r} zone={zone} /></small>
-          {r.cooked > 0 && <small>{times(r.cooked)}</small>}
-        </a>
+        <a href={`/r/${r.id}`}><About recipe={r} zone={zone} /></a>
         <CopyName recipe={r} />
         <Favorite recipe={r} />
         {r.done != null && (
@@ -129,6 +137,23 @@ const Cards = ({ recipes, zone, row }: { recipes: Card[]; zone: string; row?: bo
       </li>
     ))}
   </ul>
+);
+
+export type ViewPage = "library" | "shopping";
+/** Switches a page between cards and a list. public/app.js does it without leaving the page. */
+const ViewSwitch = ({ page, list }: { page: ViewPage; list: boolean }) => (
+  <form method="post" action="/view" class="view" role="group" aria-label="Show recipes as">
+    <input type="hidden" name="page" value={page} />
+    <button name="list" value="0" aria-pressed={list ? "false" : "true"} aria-label="Grid" title="Grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z" /></svg></button>
+    <button name="list" value="1" aria-pressed={list ? "true" : "false"} aria-label="List" title="List"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.01M4 12h.01M4 18h.01M8.5 6H20M8.5 12H20M8.5 18H20" /></svg></button>
+  </form>
+);
+
+/** One page's tabs. Each is a page of its own, so they work without JavaScript. */
+const Tabs = ({ label, path, tabs, by }: { label: string; path: string; tabs: Record<string, string>; by: string }) => (
+  <nav class="tabs" aria-label={label}>
+    {Object.entries(tabs).map(([key, name]) => <a href={key ? `${path}?by=${key}` : path} aria-current={key === by ? "page" : undefined}>{name}</a>)}
+  </nav>
 );
 
 /** A week's recipes, with the Blue Apron ones you've cooked put away below. `open` shows those too. */
@@ -149,15 +174,15 @@ const MailNews = ({ mail: m }: { mail: News }) => (
   <div class="notice news" role="status">
     <p>
       {m.title ? <>Blue Apron changed <a href={`/r/${m.result}`}>{m.title}</a>{m.changes.length > 0 && `: ${m.changes.map((s) => `${s.replacement} in place of ${s.original}`).join(", ")}`}.</>
-        : m.result === "waiting" ? <>Blue Apron changed an ingredient in a recipe you haven’t saved: <a href="/devices#mail">{m.subject || "No subject"}</a>. The change is made when you add the recipe.</>
-        : <>An email came in, but no ingredient change was found in it: <a href="/devices#mail">{m.subject || "No subject"}</a>.</>}
+        : m.result === "waiting" ? <>Blue Apron changed an ingredient in a recipe you haven’t saved: <a href="/devices?by=mail">{m.subject || "No subject"}</a>. The change is made when you add the recipe.</>
+        : <>An email came in, but no ingredient change was found in it: <a href="/devices?by=mail">{m.subject || "No subject"}</a>.</>}
     </p>
     <form method="post" action="/mail/seen"><input type="hidden" name="id" value={m.id} /><button class="plain">Dismiss</button></form>
   </div>
 );
 
 export function LibraryPage(p: {
-  q: string; type: string; sort: string; favorites: boolean; quick: boolean; terms: number; blueApron: boolean; hasBlueApron: boolean; show: string; zone: string; notice?: string; news: News[]; types: { type: string; count: number }[]; recipes: Card[]; recent: Card[]; used: Card[];
+  q: string; type: string; sort: string; favorites: boolean; quick: boolean; terms: number; blueApron: boolean; hasBlueApron: boolean; show: string; zone: string; notice?: string; news: News[]; types: { type: string; count: number }[]; list: boolean; recipes: Card[]; recent: Card[]; used: Card[];
 }) {
   const now = { q: p.q, type: p.type, source: p.blueApron ? "blueapron" : "", favorites: p.favorites ? "1" : "", quick: p.quick ? "1" : "", sort: p.sort, show: "" };
   const link = (change: Partial<typeof now>) => {
@@ -196,6 +221,7 @@ export function LibraryPage(p: {
         <button>Search</button>
       </form>
       {/* Tapping a filter that's on turns it off. */}
+      <div class="bar">
       <nav class="types filters" aria-label="Filters">
         <a href={link({ type: "", source: "", favorites: "", quick: "" })} aria-current={p.type || p.blueApron || p.favorites || p.quick ? undefined : "true"}>All</a>
         <span>
@@ -205,6 +231,9 @@ export function LibraryPage(p: {
         <span><a href={link({ quick: p.quick ? "" : "1" })} aria-current={p.quick ? "true" : undefined}>30 min or less</a></span>
         <span>{shown.map((t) => <a href={link({ type: p.type === t ? "" : t, source: "" })} aria-current={p.type === t ? "true" : undefined}>{t}</a>)}</span>
       </nav>
+      <ViewSwitch page="library" list={p.list} />
+      </div>
+      <div data-view={p.list ? "list" : "grid"}>
       {p.recent.length > 0 && <section><h2>Recent</h2><Cards recipes={p.recent} zone={p.zone} /></section>}
       {p.used.length > 0 && <section><h2>Most used</h2><Cards recipes={p.used} zone={p.zone} /></section>}
       <section>
@@ -227,6 +256,7 @@ export function LibraryPage(p: {
           </p>
         )}
       </section>
+      </div>
     </Layout>
   );
 }
@@ -659,9 +689,7 @@ export const AddPage = ({ origin, by = "", address, error }: { origin: string; b
     <h1>Add recipe</h1>
     {error && <p class="notice error" role="alert">{error}</p>}
     <form method="post" action="/add/preview" id="from-bookmark" hidden><input type="hidden" name="page" /></form>
-    <nav class="tabs" aria-label="Ways to add a recipe">
-      {Object.entries(ADD_TABS).map(([key, label]) => <a href={key ? `/add?by=${key}` : "/add"} aria-current={key === by ? "page" : undefined}>{label}</a>)}
-    </nav>
+    <Tabs label="Ways to add a recipe" path="/add" tabs={ADD_TABS} by={by} />
     {/* The demo turns off what's in a "real-site" section, and says so. */}
     {by === "" && <section class="real-site">
     <h2>From a web address</h2>
@@ -826,10 +854,13 @@ export const SettingsPage = ({ settings, saved }: { settings: Settings; saved: b
   </Layout>
 );
 
-export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessions: Session[]; address: string; mail: Mail[]; current: string; zone: string }) => (
-  <Layout title="Devices">
+export const DevicesPage = ({ by, sessions, address, mail, current, zone }: { by: string; sessions: Session[]; address: string; mail: Mail[]; current: string; zone: string }) => (
+  <Layout title="Devices and backup">
+    <h1>Devices and backup</h1>
+    <Tabs label="Devices and backup" path="/devices" tabs={{ "": "Devices", ...(address && { mail: "Emails" }), backup: "Backup", timers: "Timers" }} by={by} />
+    {by === "" && <>
     <section class="real-site">
-    <h1>Signed-in devices</h1>
+    <h2>Signed-in devices</h2>
     <p>A device stays signed in unless it goes unused for about a year.</p>
     <ul class="devices">
       {sessions.map((s) => (
@@ -841,9 +872,10 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
     </ul>
     </section>
     <p class="tip" data-screen hidden></p>
-    {address && (
+    </>}
+    {by === "mail" && (
       <section class="real-site">
-        <h2 id="mail">Emails about changed ingredients</h2>
+        <h2>Emails about changed ingredients</h2>
         <p>Forward Blue Apron’s emails to <strong>{address}</strong> and the recipe is updated. Only the latest 20 are kept.</p>
         {mail.map((m) => (
           <details class="mail">
@@ -854,21 +886,25 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
         ))}
       </section>
     )}
+    {by === "timers" && <>
     <h2>Try system timers</h2>
     <p>The Cook page has timers of its own, because no web page is known to be able to start the system’s. Try these on HomeView to see whether either opens anything there.</p>
     <p class="actions"><a class="button plain" href="clock-timer:default">Open the Clock app’s timers</a><a class="button plain" href="shortcuts://run-shortcut?name=Recipe%20Timer&input=text&text=1">Run a shortcut</a></p>
     <p class="tip">The second one looks for a shortcut named Recipe Timer. If it says there isn’t one, that’s good news: it means shortcuts work there.</p>
-    <h2>Backup</h2>
+    </>}
+    {by === "backup" && <>
+    <h2>Download everything</h2>
     <p>Saves every recipe, note and delivery to one file. Photos stay on the sites they came from.</p>
     <p><a class="button" href="/backup" download>Download all recipes</a></p>
     <p class="tip">Photos you added yourself aren’t in the file.</p>
+    </>}
   </Layout>
 );
 
 export type Shopping = { id: string; title: string; size: string; chosen: string };
 
 /** A recipe that can be put on the list, with what the filters go by. */
-export type Choice = { id: string; title: string; type: string; favorite: number; blueApron: number; quick: number };
+export type Choice = Card & { blueApron: number; quick: number };
 
 /** The library's filters, for public/app.js to use here without losing what's checked. */
 const ChoiceFilters = ({ all }: { all: Choice[] }) => {
@@ -891,7 +927,7 @@ const listText = (items: Item[]) => byAisle(items).flatMap((g) => g.items.map((i
 const REMIND = "shortcuts://run-shortcut?name=Send%20to%20Reminders&input=text&text=";
 
 /** `choosing` shows the recipes to pick from, in place of the list. */
-export const ShoppingPage = ({ chosen, items, all, choosing }: { chosen: Shopping[]; items: Item[]; all: Choice[]; choosing: boolean }) => (
+export const ShoppingPage = ({ chosen, items, all, choosing, list, zone }: { chosen: Shopping[]; items: Item[]; all: Choice[]; choosing: boolean; list: boolean; zone: string }) => (
   <Layout title="Shopping list">
     <div class="heading">
       <h1>Shopping list</h1>
@@ -954,11 +990,20 @@ export const ShoppingPage = ({ chosen, items, all, choosing }: { chosen: Shoppin
     {!choosing && !items.length && <p>Nothing yet. <a href="/shopping?by=choose">Choose what you’re making</a>, and everything you need is added up here.</p>}
     {choosing && <>
       <p class="find" hidden><input type="search" data-find placeholder="Search by name" aria-label="Search recipes by name" autocomplete="off" /></p>
-      <ChoiceFilters all={all} />
-      <form method="post" action="/shopping/choose" id="choose">
-        <ul class="found">
-          {all.map((r) => <li data-type={r.type} data-favorite={r.favorite} data-source={r.blueApron} data-quick={r.quick ?? 0}><label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><span>{r.title}</span></label></li>)}
-        </ul>
+      <div class="bar"><ChoiceFilters all={all} /><ViewSwitch page="shopping" list={list} /></div>
+      <form method="post" action="/shopping/choose" id="choose" data-view={list ? "list" : "grid"}>
+        {TYPES.map((t) => ({ t, items: all.filter((r) => r.type === t) })).filter((g) => g.items.length).map((g) => (
+          <section data-group>
+            <h2 class="week">{g.t}</h2>
+            <ul class="cards choices">
+              {g.items.map((r) => (
+                <li data-type={r.type} data-favorite={r.favorite} data-source={r.blueApron} data-quick={r.quick ?? 0}>
+                  <label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><About recipe={r} zone={zone} /></label>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
         <p class="tip" data-none hidden>No other recipes match.</p>
       </form>
     </>}

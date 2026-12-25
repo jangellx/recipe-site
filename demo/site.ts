@@ -12,7 +12,7 @@ const TOKEN = "demo";
 async function signIn(db: D1Database) {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(TOKEN));
   const id = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  await db.prepare("INSERT OR REPLACE INTO sessions (id, device, created_at, last_seen_at) VALUES (?, 'This browser', ?, ?)").bind(id, now(), now()).run();
+  await db.prepare("INSERT INTO sessions (id, device, created_at, last_seen_at) VALUES (?, 'This browser', ?, ?) ON CONFLICT DO UPDATE SET last_seen_at = excluded.last_seen_at").bind(id, now(), now()).run();
   await db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('mail_address', 'recipes@example.com')").run(); // Shows that part of the Devices page
 }
 
