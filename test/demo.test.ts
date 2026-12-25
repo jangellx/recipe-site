@@ -37,6 +37,7 @@ test("every page's own addresses stay in the demo's folder", async () => {
 test("the samples show amounts in their steps, timers and pictures", async () => {
   assert.match(await page("r/sample1"), /heavy cream<\/b> \(<b class="amount"><span data-other="about 115 g">½ cup/);
   for (const n of [1, 2, 3, 4, 5]) assert.match(await page(`r/sample${n}/cook`), /class="time"/);
+  assert.match(await page("r/sample3/cook"), /data-enlarge[^]*data-move/);
   const picture = (await page("r/sample1")).match(/src="\/recipes-demo\/(photo\/[0-9a-f]{32})"/)![1];
   const res = await go(picture);
   assert.equal(res.headers.get("content-type"), "image/svg+xml");

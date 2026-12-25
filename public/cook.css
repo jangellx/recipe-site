@@ -1,33 +1,65 @@
-/* The Cook page, made for HomeView's 448 x 364 points, and larger below for everything else. Slides are swiped by scrolling. */
+/* The Cook page, opening on the photo. Made for HomeView's 448 x 364 points, and larger below for everything else. Slides are swiped by scrolling. */
 html, body { height: 100%; }
-body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+/* The bar at the bottom is only there for timers, or with room to spare. HomeView's rounded screen cuts into its corners. */
+body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: calc(var(--timer) + var(--bar)); height: 100dvh; overflow: hidden; }
+.cooking.timing { --bar: calc(3.6rem + env(safe-area-inset-bottom)); --edge: 1px; }
+.cooking:not(.stepping, .timing) .foot { visibility: hidden; }
+.cooking:has(.timer:not([hidden])) { --timer: 3.8rem; }
 .cooking main { display: contents; }
-.slides { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.slides { position: fixed; inset: 0; height: 100dvh; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .slides::-webkit-scrollbar { display: none; }
-.slide { flex: 0 0 100%; min-width: 0; overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: .9rem max(1.1rem, env(safe-area-inset-right)) 1rem max(1.1rem, env(safe-area-inset-left)); }
-.slide h1 { font-size: 1.5rem; margin: 0 0 .4rem; }
-.slide h2 { font-size: 1.05rem; margin: 0 0 .35rem; color: var(--accent); }
-.slide p { margin: 0; font-size: 1.35rem; line-height: 1.42; }
-.slide .facts { font-size: .95rem; margin-bottom: .3rem; }
-.slide.long p { font-size: 1.15rem; }
+.slide { flex: 0 0 100%; min-width: 0; height: calc(100% - var(--foot)); overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 max(1.1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left)); }
+.slide:not(.cover) p { margin: 0; font-size: 1.35rem; line-height: 1.42; }
+.slide.long:not(.cover) p { font-size: 1.15rem; }
 .with-photo { display: grid; grid-template-columns: 1fr 38%; gap: 1rem; align-items: start; }
-.with-photo:has(img[hidden]) { display: block; }
-.with-photo img { width: 100%; aspect-ratio: 1; max-height: calc(100dvh - 8.5rem); object-fit: cover; border-radius: .9rem; background: var(--panel); }
-.checklist { list-style: none; margin: 0; padding: 0; }
-.checklist label { display: flex; align-items: center; gap: .9rem; padding: .55rem 0; border-bottom: 1px solid var(--line); font-size: 1.1rem; cursor: pointer; }
+.cooking .with-photo:has(img[hidden]) { display: block; }
+.with-photo:has(img[hidden]) .step-photo { display: none; }
+.step-photo { position: relative; }
+.step-photo a { display: block; }
+.with-photo img { display: block; width: 100%; aspect-ratio: 1; max-height: calc(100dvh - var(--foot) - 5.5rem); object-fit: cover; border-radius: .9rem; background: var(--panel); }
+.step-photo .round, .viewer .round { position: absolute; background: rgb(0 0 0 / .5); color: #fff; border: 1px solid rgb(255 255 255 / .35); }
+.step-photo .round { right: .4rem; top: .4rem; }
+.cooking:not(.photo-top) .to-side, .photo-top .to-top { display: none; }
+.viewer { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; }
+.viewer img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.viewer .round { top: max(.6rem, env(safe-area-inset-top)); left: max(1.1rem, env(safe-area-inset-left)); }
+/* The photo fills the screen. */
+.slide.cover { position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 0; background: #1f4e5f; color: #fff; }
+.cover > img, .cover > .meal { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; object-fit: cover; background: none; }
+.cover > .meal { height: 72%; color: rgb(255 255 255 / .6); }
+.cover-top, .cover-text { position: relative; padding: 1rem max(1.7rem, env(safe-area-inset-right)) 1rem max(1.7rem, env(safe-area-inset-left)); }
+.cover-top { display: flex; justify-content: space-between; padding-top: max(1rem, env(safe-area-inset-top)); }
+/* Dark enough behind the words for any photo, even a white plate. */
+.cover-text { padding-top: 5rem; padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); background: linear-gradient(to top, rgb(0 0 0 / .72), rgb(0 0 0 / .55) 60%, transparent); }
+.cover h1 { font-size: 1.7rem; line-height: 1.15; margin: 0; text-wrap: balance; text-shadow: 0 1px 6px rgb(0 0 0 / .5); }
+.cover-text p { margin: .2rem 0 .8rem; font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
+.cover-buttons { display: flex; gap: .7rem; max-width: 34rem; }
+.cover-buttons > * { flex: 1; min-height: 3.1rem; padding: .4rem .6rem; gap: .55rem; white-space: nowrap; }
+.cover-buttons svg { width: 1.5rem; height: 1.5rem; flex: none; }
+.cover button, .cover .button { background: rgb(255 255 255 / .24); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / .3); color: #fff; }
+.cover-top > button, .cover-top > .button { background: rgb(0 0 0 / .42); }
+.round { width: 2.75rem; padding: 0; border-radius: 50%; }
+.round svg { width: 1.5rem; height: 1.5rem; }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.checklist label { display: flex; align-items: center; gap: .9rem; padding: .7rem 1rem; border-radius: 1rem; background: var(--panel); font-size: 1.1rem; line-height: 1.35; cursor: pointer; }
+.checklist input { appearance: none; flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; padding: 0; border: 2px solid var(--soft); border-radius: 50%; }
+.checklist input:checked { background: var(--accent); border-color: var(--accent); }
+.checklist input:checked::after { content: ""; width: .35rem; height: .7rem; margin-top: -.15rem; border: solid var(--on-accent); border-width: 0 .15rem .15rem 0; rotate: 45deg; }
 .checklist :checked + span { color: var(--soft); text-decoration: line-through; }
 .time { display: inline; min-height: 0; padding: .05rem .7rem; background: var(--panel); color: var(--accent); font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: .2em; }
 .time.running { background: var(--mark); color: #2b2205; text-decoration: none; }
-.bar { display: flex; align-items: center; gap: .6rem; padding: .4rem max(.7rem, env(safe-area-inset-right)) max(.4rem, env(safe-area-inset-bottom)) max(.7rem, env(safe-area-inset-left)); border-top: 1px solid var(--line); }
+.foot { position: fixed; inset: auto 0 0; background: var(--page); }
+.bar { height: var(--bar); display: flex; align-items: center; gap: .6rem; padding: 0 max(1.8rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(1.8rem, env(safe-area-inset-left)); border-top: var(--edge) solid var(--line); }
 .bar > .button, .bar > button { flex: none; padding: .4rem .9rem; }
-.slide-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.slide-top small { flex: none; }
+.slide-top { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 2.75rem 1fr 2.75rem; gap: .7rem; align-items: center; padding: max(.6rem, env(safe-area-inset-top)) 0 .6rem; background: var(--page); }
+.slide-top h2 { margin: 0; font-size: 1.05rem; line-height: 1.25; text-align: center; text-wrap: balance; color: var(--text); }
+.slide-top small { display: block; font-weight: 400; }
 .chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; }
 .chip { flex: none; flex-direction: column; padding: .15rem 1.1rem; background: var(--panel); color: var(--text); line-height: 1.2; }
 .chip span { max-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; font-weight: 400; }
 .chip b { font-variant-numeric: tabular-nums; }
 .chip.ringing, .timer.ringing { background: var(--mark); color: #2b2205; }
-.timer { display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; background: var(--panel); }
+.timer { height: var(--timer); display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; background: var(--panel); }
 .timer > button:first-child { flex: 1; min-width: 0; display: block; padding: 0; background: none; color: inherit; text-align: left; line-height: 1.25; }
 .timer strong, .timer small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timer strong { font-variant-numeric: tabular-nums; }
@@ -43,15 +75,16 @@ body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: 
 @media (prefers-reduced-motion: no-preference) {
   .panel { transition: translate .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, visibility .3s; }
 }
-.panel-top { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: .6rem 0; background: var(--page); }
-.panel-top h2 { margin: 0; }
 .unseen:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.finish { margin-top: 1.2rem; text-align: center; }
-.bar > .show-list { width: 2.75rem; padding: 0; }
-.show-list svg { width: 1.75rem; height: 1.75rem; }
-.show-list .full { fill: currentColor; stroke: none; }
-.show-list .tick { stroke: var(--accent); stroke-width: 1.4; }
+.finish { margin-top: .7rem; text-align: center; }
+.cooking .full { fill: currentColor; stroke: none; }
+.tick { stroke: var(--accent); stroke-width: 1.4; }
+.cover .tick { stroke: #1f4e5f; }
 [data-full] { display: none; }
+@media (hover: hover) and (pointer: fine), (min-width: 46rem) and (min-height: 34rem) {
+  .cooking.stepping { --bar: calc(3.6rem + env(safe-area-inset-bottom)); --edge: 1px; }
+  .bar { justify-content: flex-end; }
+}
 /* With a mouse there's nothing to swipe with, so the buttons that are otherwise only for keyboards and speech show. */
 @media (hover: hover) and (pointer: fine) {
   .unseen:not(:focus-visible) { position: static; width: auto; height: auto; min-height: 2.75rem; padding: .4rem .9rem; overflow: visible; clip-path: none; }
@@ -59,19 +92,35 @@ body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: 
 /* An iPad propped up across the counter: everything grows with the screen, not just the text. */
 @media (min-width: 46rem) and (min-height: 34rem) {
   html { font-size: clamp(100%, 2.6vmin, 150%); }
-  .slide { padding: 1.6rem max(1.8rem, calc(50% - 30rem)); }
-  .slide h1 { font-size: 1.9rem; }
-  .slide h2 { font-size: 1.2rem; margin-bottom: .6rem; }
-  .slide p { font-size: 2.15rem; line-height: 1.36; }
-  .slide.long p { font-size: 1.85rem; }
-  .slide .facts { font-size: 1rem; margin-bottom: .6rem; }
+  .slide:not(.cover) { padding: 0 max(1.8rem, calc(50% - 30rem)); }
+  .cover h1 { font-size: 2.6rem; }
+  .cover-top, .cover-text { padding-left: 2rem; padding-right: 2rem; }
+  .cover-text { padding-bottom: 2rem; }
+  .slide-top h2 { font-size: 1.2rem; }
+  .slide-top { padding: 1rem 0; }
+  body.cooking { --top: 4.75rem; }
+  .slide:not(.cover) p { font-size: 2.15rem; line-height: 1.36; }
+  .slide.long:not(.cover) p { font-size: 1.85rem; }
   .with-photo { grid-template-columns: 1fr 42%; gap: 1.8rem; }
-  .slide .checklist { columns: 2; column-gap: 2.5rem; }
-  .checklist li { break-inside: avoid; }
   .chip span { max-width: 9rem; }
   .can-fill [data-full] { display: inline-flex; }
 }
 @media (orientation: portrait) and (min-height: 34rem) {
   .with-photo { display: flex; flex-direction: column; align-items: stretch; }
   .with-photo img { aspect-ratio: 3 / 2; max-height: 45dvh; }
+}
+/* The photo above the step, whole, and the step scrolls over it. */
+.photo-top .with-photo { display: block; }
+.photo-top .with-photo:not(:has(img[hidden])) { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.photo-top .step-photo { order: -1; position: sticky; top: var(--top); }
+.photo-top .with-photo img { aspect-ratio: auto; height: auto; max-height: calc(100dvh - var(--foot) - 4.5rem); }
+.photo-top .with-photo p { position: relative; z-index: 1; margin: 0 -.5rem; padding: .7rem .5rem 0; border-radius: 1rem 1rem 0 0; background: var(--page); }
+
+/*
+ * Safari puts its address bar away when the page is scrolled down, and there's no other way to ask. So the page is taller
+ * than the screen, behind slides that stay put, and one swipe up does it.
+ */
+@media (pointer: coarse) and (max-width: 46rem) {
+  html, body.cooking { height: auto; overflow: visible; }
+  body.cooking { min-height: calc(100lvh + 12rem); }
 }

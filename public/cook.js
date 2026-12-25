@@ -21,24 +21,31 @@ const goTo = (n, smooth = true) => {
   const to = Math.max(0, Math.min(all.length - 1, n));
   slides.scrollTo({ left: to * slides.clientWidth, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 };
+// The first page is all photo; the bar comes with the steps.
+const showBar = () => document.body.classList.toggle("stepping", place.slide > 0);
 goTo(place.slide, false);
+showBar();
 // Turning the device changes how wide a slide is.
 let width = slides.clientWidth;
 addEventListener("resize", () => {
   if (slides.clientWidth === width) return;
   width = slides.clientWidth;
   goTo(place.slide, false);
+  all.forEach(peek);
 });
 slides.addEventListener("scroll", () => {
   if (slides.clientWidth !== width) return;
   const now = Math.round(slides.scrollLeft / width);
   if (now === place.slide) return;
   place.slide = now;
+  showBar();
   remember();
 }, { passive: true });
 document.addEventListener("click", (e) => {
   const by = e.target.closest("[data-go]");
-  if (by) goTo(place.slide + Number(by.dataset.go));
+  if (!by) return;
+  e.preventDefault(); // Start Cooking is a link, for when there's no script
+  goTo(place.slide + Number(by.dataset.go));
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -46,7 +53,6 @@ document.addEventListener("keydown", (e) => {
   goTo(place.slide + (e.key === "ArrowRight" ? 1 : -1));
 });
 
-// The ingredients are listed twice, at the start and behind the button, and stay the same in both.
 const boxes = [...document.querySelectorAll("[data-check]")];
 const showChecks = () => { for (const b of boxes) b.checked = place.have.includes(b.dataset.check); };
 showChecks();
@@ -57,6 +63,38 @@ document.addEventListener("change", (e) => {
   if (e.target.checked) place.have.push(name);
   showChecks();
   remember();
+});
+
+// ---------- Step photos ----------
+
+// Tapped, a photo fills the screen. Its button moves them all above their steps, or back beside them, on this device.
+const viewer = document.querySelector("#viewer");
+const PEEK = 5.5; // How much of a step shows under a tall photo, in rems. Pulling down shows the rest of the photo.
+function peek(slide) {
+  const text = slide.querySelector(".with-photo p");
+  if (!text || !document.body.classList.contains("photo-top")) return;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  slide.scrollTop = 0;
+  slide.scrollTop = text.getBoundingClientRect().top - slide.getBoundingClientRect().bottom + PEEK * rem;
+}
+function placePhotos(top) {
+  document.body.classList.toggle("photo-top", top);
+  for (const b of document.querySelectorAll("[data-move]")) b.setAttribute("aria-pressed", String(top));
+  for (const slide of all) top ? peek(slide) : (slide.scrollTop = 0);
+}
+placePhotos(read("photos-on-top", false));
+for (const img of slides.querySelectorAll(".step-photo img")) img.addEventListener("load", () => peek(img.closest(".slide")));
+document.addEventListener("click", (e) => {
+  const photo = e.target.closest("[data-enlarge]");
+  if (photo) {
+    e.preventDefault();
+    viewer.querySelector("img").src = photo.href;
+    viewer.showPopover();
+  } else if (e.target.closest("[data-move]")) {
+    const top = !document.body.classList.contains("photo-top");
+    write("photos-on-top", top);
+    placePhotos(top);
+  } else if (viewer.contains(e.target)) viewer.hidePopover();
 });
 
 // ---------- Timers ----------
@@ -119,6 +157,7 @@ function start(button) {
 function tick() {
   timers.sort((a, b) => a.end - b.end);
   const ringing = timers.filter((t) => left(t) <= 0);
+  document.body.classList.toggle("timing", timers.length > 0);
   // Buttons are changed, not replaced, so a tap can't fall between two of them.
   while (chips.children.length > timers.length) chips.lastChild.remove();
   while (chips.children.length < timers.length) {
@@ -201,13 +240,13 @@ addEventListener("storage", (e) => {
 // ---------- Full screen ----------
 
 // iPads and computers can; iPhones can't, so there's no button.
-const full = document.querySelector("[data-full]");
+const full = document.querySelectorAll("[data-full]");
 document.documentElement.classList.toggle("can-fill", Boolean(document.fullscreenEnabled));
-full.addEventListener("click", () => {
+for (const button of full) button.addEventListener("click", () => {
   (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 });
 document.addEventListener("fullscreenchange", () => {
-  full.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+  for (const button of full) button.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
 });
 
 // ---------- Keeping the screen on ----------

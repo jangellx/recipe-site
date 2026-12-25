@@ -359,8 +359,22 @@ const ListIcon = () => (
   </svg>
 );
 
+const PotIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M4.5 11h15v5.5a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3ZM2 11h20M9 7.5C8 6.2 10 5.3 9 4M15 7.5c-1-1.3 1-2.2 0-3.5" />
+  </svg>
+);
+/** The step with its photo above it, and beside it. The button shows the one it changes to. */
+const PhotoPlace = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path class="to-top" d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v6a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 11.5v-6A1.5 1.5 0 0 1 5.5 4ZM4 16.8h16M4 20.5h10" />
+    <path class="to-side" d="M14.5 6h5A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 14.5 6ZM3 8h6M3 12h6M3 16h4" />
+  </svg>
+);
+const Cross = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
+
 /**
- * One step at a time, on any device. HomeView's own cooking view leaves out photos and bold. It has no JSON-LD, so
+ * One step at a time, on any device. It opens on the photo, as HomeView's own view does. HomeView's own cooking view leaves out photos and bold. It has no JSON-LD, so
  * that view isn't offered here. `back` is the recipe's page. Swiping is scrolling; the rest is public/cook.js.
  */
 export function CookPage({ recipe, changes, swaps, convection, size, units, back, cooked }: { recipe: Saved; changes: LineChange[]; swaps: Swap[]; convection: boolean; size: string; units: string; back: string; cooked: boolean }) {
@@ -369,19 +383,37 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
     const name = s.title || `Step ${n + 1}`;
     return toSlides([{ ...s, title: name }]).map((slide) => ({ ...slide, name }));
   });
-  const list = <ul class="checklist">{r.ingredients.map((i) => <li><label><input type="checkbox" data-check={plainAmounts(onlyNew(i))} /><span><Changed text={i} /></span></label></li>)}</ul>;
   return (
     <Layout title={r.title} cooking head={<><link rel="stylesheet" href="/cook.css" /><script type="module" src="/cook.js"></script></>}>
       <div class="slides" role="group" aria-label="Steps" data-cook={`/r/${r.id}/cooked`}>
-        <section class="slide" aria-label="Ingredients">
-          <h1>{r.title}</h1>
-          <p class="facts">{[r.servings, size && SIZES[size].label, r.total_minutes && duration(r.total_minutes)].filter(Boolean).map((f) => <span>{f}</span>)}</p>
-          {list}
+        <section class="slide cover" aria-label={r.title}>
+          {r.image ? <img src={r.image} alt="" /> : <MealPicture type={r.type} />}
+          <div class="cover-top">
+            <a class="button round" href={back} aria-label="Close" title="Close"><Cross /></a>
+            <button type="button" data-full>Full screen</button>
+          </div>
+          <div class="cover-text">
+            <h1>{r.title}</h1>
+            <p>{[r.total_minutes && duration(r.total_minutes), r.servings, size && SIZES[size].label].filter(Boolean).join(" · ")}</p>
+            <div class="cover-buttons">
+              <button type="button" popovertarget="ingredients"><ListIcon />Ingredients</button>
+              <a class="button" href="#first" data-go="1"><PotIcon />Start Cooking</a>
+            </div>
+          </div>
         </section>
         {slides.map((s, i) => (
-          <section class={withoutOthers(s.text).length > (s.image ? 150 : 250) ? "slide long" : "slide"} data-name={s.name}>
-            <div class="slide-top"><h2>{s.title}</h2><small>{i + 1} of {slides.length}</small></div>
-            {s.image ? <div class="with-photo"><p><Changed text={s.text} timers /></p><img src={s.image} alt="" /></div> : <p><Changed text={s.text} timers /></p>}
+          <section class={withoutOthers(s.text).length > (s.image ? 150 : 250) ? "slide long" : "slide"} id={i ? undefined : "first"} data-name={s.name}>
+            <div class="slide-top">
+              <a class="button plain round" href={back} aria-label="Close" title="Close"><Cross /></a>
+              <h2>{s.title}<small>{i + 1} of {slides.length}</small></h2>
+              <button type="button" class="round" popovertarget="ingredients" aria-label="Ingredients" title="Ingredients"><ListIcon /></button>
+            </div>
+            {s.image ? <div class="with-photo"><p><Changed text={s.text} timers /></p>
+              <div class="step-photo">
+                <a href={s.image} data-enlarge aria-label="Enlarge the photo"><img src={s.image} alt="" /></a>
+                <button type="button" class="round" data-move aria-label="Photo above the step" title="Move the photo" aria-pressed="false"><PhotoPlace /></button>
+              </div>
+            </div> : <p><Changed text={s.text} timers /></p>}
             {/* public/app.js takes this away on HomeView, where opening the recipe already counted. */}
             {i === slides.length - 1 && !cooked && (
               <form method="post" action={`/r/${r.id}/cooked`} class="finish" data-finish><input type="hidden" name="back" value={back} /><button class="plain">Mark as Cooked</button></form>
@@ -389,22 +421,29 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           </section>
         ))}
       </div>
-      <div class="timer" data-timer hidden>
-        <button type="button" data-step><strong></strong><small></small></button>
-        <button type="button" class="plain" data-more>+1 min</button>
-        <button type="button" data-stop>Stop</button>
+      <div class="foot">
+        <div class="timer" data-timer hidden>
+          <button type="button" data-step><strong></strong><small></small></button>
+          <button type="button" class="plain" data-more>+1 min</button>
+          <button type="button" data-stop>Stop</button>
+        </div>
+        <div class="bar">
+          <button type="button" class="plain unseen" data-go="-1" aria-label="Previous step">‹</button>
+          <div class="chips" data-timers></div>
+          <button type="button" class="plain unseen" data-go="1" aria-label="Next step">›</button>
+          <button type="button" class="plain" data-full>Full screen</button>
+        </div>
       </div>
-      <div class="bar">
-        <a class="button plain" href={back}>Close</a>
-        <button type="button" class="plain unseen" data-go="-1" aria-label="Previous step">‹</button>
-        <div class="chips" data-timers></div>
-        <button type="button" class="plain unseen" data-go="1" aria-label="Next step">›</button>
-        <button type="button" class="plain" data-full>Full screen</button>
-        <button type="button" class="show-list" popovertarget="ingredients" aria-label="Ingredients" title="Ingredients"><ListIcon /></button>
+      <div id="viewer" class="viewer" popover="auto">
+        <img alt="" />
+        <button type="button" class="round" aria-label="Close" title="Close"><Cross /></button>
       </div>
       <div id="ingredients" class="panel" popover="auto">
-        <div class="panel-top"><h2>Ingredients</h2><button type="button" class="plain" popovertarget="ingredients" popovertargetaction="hide">Done</button></div>
-        {list}
+        <div class="slide-top">
+          <button type="button" class="plain round" popovertarget="ingredients" popovertargetaction="hide" aria-label="Close" title="Close"><Cross /></button>
+          <h2>{r.title}<small>Ingredients</small></h2>
+        </div>
+        <ul class="checklist">{r.ingredients.map((i) => <li><label><input type="checkbox" data-check={plainAmounts(onlyNew(i))} /><span><Changed text={i} /></span></label></li>)}</ul>
       </div>
     </Layout>
   );
