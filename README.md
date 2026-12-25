@@ -17,6 +17,7 @@ To work on the real one, you need [Node.js](https://nodejs.org) 24 or later:
 ## Work on it
 
 - `npm run dev`: the site at http://localhost:8787, with its own local database. Needs a `.dev.vars` file containing `DEV_LOGIN=1`, which signs you in without Cloudflare Access.
+- `npm run dev:photos`: the same, with reading recipes from photos. That runs on Cloudflare, so sign in first with `npx wrangler login`. It uses your account's free daily allowance.
 - `npm test` and `npm run typecheck`
 - `node test/smoke.mjs`: end-to-end check, while the dev server runs
 
@@ -35,6 +36,10 @@ After that, `npm run deploy` publishes changes. For any other Wrangler command t
 ## Pasted text
 
 `src/paste.ts` reads recipes pasted as text, such as an LLM's answer in Markdown. It's a best guess, so it opens in the edit form and saves nothing until you do.
+
+## Recipes from photos
+
+A photo of a cookbook page or a recipe card is read by a model on Cloudflare's Workers AI, which [doesn't keep what it's sent or train on it](https://developers.cloudflare.com/workers-ai/platform/data-usage/). It opens in the edit form beside the photo, with a warning to check it, and nothing is saved until you do. The browser also sends enlarged parts of the page, because small fractions are misread without them. The free allowance is enough for hundreds of photos a day.
 
 ## Blue Apron
 
@@ -101,6 +106,7 @@ Opening a recipe on HomeView counts, once in twelve hours. HomeView can't be tol
 - Notes belong to a recipe, not a version, and go to HomeView in its description.
 - "Paste a new version" files the old one in `versions`. "Use this version" swaps the two.
 - Convection (`src/convection.ts`) is one setting for every device. It lowers oven temperatures as pages are shown and never changes what's saved.
+- `src/aisles.ts` groups the shopping list by where things are in the shop. What it doesn't know goes under Other.
 - `src/shopping.ts` adds up ingredients only when their names match. Ounces join pounds, and an egg counts as a large one.
 
 ## Recipes you already have

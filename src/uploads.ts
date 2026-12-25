@@ -21,12 +21,16 @@ export function imageType(b: Uint8Array): string {
   return "";
 }
 
+type Native = { toBase64?: () => string };
+/** Cloudflare's own way is a hundred times quicker, and the free plan allows only 10 ms of computing. Older Node lacks it. */
 export function toBase64(bytes: Uint8Array): string {
+  const native = (bytes as Native).toBase64?.();
+  if (native !== undefined) return native;
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text);
 }
-export const fromBase64 = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+export const fromBase64 = (data: string): Uint8Array<ArrayBuffer> => (Uint8Array as { fromBase64?: (s: string) => Uint8Array<ArrayBuffer> }).fromBase64?.(data) ?? Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
 /** The photo in one of a form's file inputs, null if none was chosen, or what's wrong with it. */
 async function readPhoto(form: FormData, name: string): Promise<Upload | string | null> {

@@ -2,7 +2,8 @@
 import { NUMBER, measurable, parse, show } from "./scale.ts";
 import { chooseUnits } from "./units.ts";
 
-export type Item = { text: string; from: string[] };
+/** `text` is as a recipe would say it, "1 lb apples"; `label` is the way you look for it, "Apples, 1 lb". */
+export type Item = { text: string; label: string; from: string[] };
 
 const SPOONS: Record<string, number> = { cup: 48, tablespoon: 3, tbsp: 3, teaspoon: 1, tsp: 1 }; // In teaspoons
 const SAME: Record<string, string> = { bunche: "bunch", ounce: "oz", pound: "lb", gram: "g", kilogram: "kg", clove: "clove", can: "can", bunch: "bunch", sprig: "sprig" };
@@ -48,6 +49,20 @@ const spoonsToText = (teaspoons: number) => {
   return measurable(n, unit) ?? `${show(n)} ${unit}`;
 };
 
+const SIZE = `(?:${NUMBER})\\s*-?\\s*(?:oz|ounces?|g|grams?|lbs?|pounds?|ml)\\.?`;
+const START = new RegExp(`^\\s*((?:${NUMBER})(?:\\s*(?:-|–|to)\\s*(?:${NUMBER}))?(?:\\s*\\+\\s*(?:${NUMBER})\\s*(?:${UNIT})\\b)?)\\s*(?:each\\s+)?((?:${SIZE}\\s+)?(?:cans?|jars?|bags?|packages?|packs?|boxes|box|bottles?)\\b|(?:${UNIT})\\b\\.?(?:\\s*\\+\\s*(?:${NUMBER})\\s*(?:${UNIT})\\b)?)?\\s+(?:of\\s+)?(\\p{L}.*)$`, "iu");
+
+/** "1 lb apples, sliced" becomes "Apples, 1 lb". A line that doesn't start with a clear amount is left as it is. */
+export function nameFirst(line: string): string {
+  const m = START.exec(line);
+  const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
+  if (!m || /^(?:to|or|x|x\d+)\s/i.test(m[3])) return line && capital(line);
+  // How it's cut is for the kitchen, not the shop.
+  const name = m[3].replace(DESCRIBED, "$1 ").replace(DESCRIBED, "$1 ").replace(/,(?![^()]*\)).*$/, "").replace(/[*†]+/g, "").trim();
+  const size = m[2] && new RegExp(`^${SIZE}`, "iu").test(m[2]);
+  return `${capital(name)}, ${m[1].trim()}${m[2] ? `${size ? " × " : " "}${m[2]}` : ""}`;
+}
+
 export function shoppingList(recipes: { title: string; ingredients: string[] }[]): Item[] {
   const groups = new Map<string, { sort: string; lines: string[]; from: Set<string>; parts: NonNullable<ReturnType<typeof read>>[] }>();
   for (const { title, ingredients } of recipes) {
@@ -63,7 +78,7 @@ export function shoppingList(recipes: { title: string; ingredients: string[] }[]
     }
   }
   return [...groups.values()].sort((a, b) => a.sort.localeCompare(b.sort)).map(({ lines, from, parts }) => {
-    if (lines.length === 1 || !parts.length) return { text: lines[0], from: [...from] };
+    if (lines.length === 1 || !parts.length) return { text: lines[0], label: nameFirst(lines[0]), from: [...from] };
     let teaspoons = 0;
     const others = new Map<string, number>();
     for (const p of parts) {
@@ -76,6 +91,7 @@ export function shoppingList(recipes: { title: string; ingredients: string[] }[]
     // The longest name is the plural, if the lines differ.
     let name = parts.map((p) => p.name).reduce((a, b) => (b.length > a.length ? b : a));
     if ((others.get("") ?? 0) > 1) for (const [one, many] of PLURALS) name = name.replace(one, many);
-    return { text: `${amounts.join(" + ")} ${name}`, from: [...from] };
+    const text = `${amounts.join(" + ")} ${name}`;
+    return { text, label: amounts.length === 1 ? nameFirst(text) : `${name[0].toUpperCase()}${name.slice(1)}, ${amounts.join(" + ")}`, from: [...from] };
   });
 }

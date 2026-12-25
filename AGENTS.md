@@ -16,9 +16,11 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/recipe.ts` | Importing schema.org recipes, and the JSON-LD that HomeView reads |
 | `src/bookmark.ts` | The script that runs on other sites, for the bookmark and the iPhone shortcut |
 | `src/deliveries.ts`, `src/variants.ts`, `src/swaps.ts`, `src/weeks.ts` | Blue Apron |
+| `src/shopping.ts`, `src/aisles.ts` | The shopping list |
 | `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
 | `src/convert.ts` | The weight or volume an amount changes to when it's tapped |
 | `src/uploads.ts` | Photos you add yourself |
+| `src/read-photo.ts` | Reads a recipe from a photo, with Workers AI |
 | `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
 | `src/nutrition.ts`, `src/loseit.ts` | Calories and the rest, and the Lose It! button |
 | `demo/`, `scripts/demo.ts` | The demo: the same site, run by a service worker in the visitor's browser |
@@ -95,6 +97,12 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 
 - `uploads` rows are found by their ID in `recipes` and `versions`. If photos are ever kept anywhere else, `tidyUploads` must look there too, or it will delete them.
 - Go by a file's contents, not the type the browser claims.
+
+## Reading photos
+
+- Models misread small fractions, and nothing in the answer shows it. Always send the enlarged parts, and never save without the form that says to check. Both were needed when this was tested on a dense, dim page.
+- `npm run dev` has no AI, so try changes with `npm run dev:photos`. Use made-up pages, and compare every amount.
+- The free plan allows 10,000 neurons a day for the account. A page with its parts takes about 30.
 
 ## HomeView
 

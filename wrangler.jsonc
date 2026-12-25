@@ -24,5 +24,7 @@
   // The Access application that guards /login. Until both are right, nobody can sign in.
   // OWNER_EMAIL is a secret: wrangler secret put OWNER_EMAIL
   "vars": { "ACCESS_TEAM_DOMAIN": "SITE_ACCESS_TEAM_DOMAIN", "ACCESS_AUD": "SITE_ACCESS_AUD" },
+  // Reads recipes from photos. It has a free daily allowance. There's no local version, so only `npm run dev:photos` has it.
+  "ai": { "binding": "AI", "remote": true },
   "observability": { "enabled": true }
 }

@@ -4,7 +4,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply recipes --local && wrangler dev",
+    "dev": "wrangler d1 migrations apply recipes --local && wrangler dev --local",
+    "dev:photos": "wrangler d1 migrations apply recipes --local && wrangler dev",
     "deploy": "npm run wrangler -- deploy",
     "typecheck": "tsc --noEmit",
     "demo": "node scripts/demo.ts --serve",

@@ -63,21 +63,60 @@ document.addEventListener("click", (e) => {
 
 // Phone photos are several megabytes. This makes them small enough to keep, and drops where they were taken.
 async function shrink(file, longest) {
-  const photo = await createImageBitmap(file);
-  const by = Math.min(1, longest / Math.max(photo.width, photo.height));
+  return draw(await createImageBitmap(file), longest);
+}
+async function draw(photo, longest, from = { x: 0, y: 0, width: photo.width, height: photo.height }) {
+  const by = Math.min(1, longest / Math.max(from.width, from.height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(photo.width * by);
-  canvas.height = Math.round(photo.height * by);
-  const draw = canvas.getContext("2d");
-  draw.fillStyle = "#fff"; // JPEG has no transparency, and would show it as black
-  draw.fillRect(0, 0, canvas.width, canvas.height);
-  draw.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  canvas.width = Math.round(from.width * by);
+  canvas.height = Math.round(from.height * by);
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = "#fff"; // JPEG has no transparency, and would show it as black
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.drawImage(photo, from.x, from.y, from.width, from.height, 0, 0, canvas.width, canvas.height);
   for (const quality of [0.82, 0.6, 0.4]) {
     const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
     if (blob && (blob.size < 450_000 || quality === 0.4)) return { blob, shown: canvas.toDataURL("image/jpeg", 0.5) };
   }
   throw new Error("No photo");
 }
+
+// To read a recipe from a photo, the page is sent whole and as four enlarged, overlapping parts. Without those, small
+// fractions are misread.
+document.addEventListener("change", async (e) => {
+  const input = e.target;
+  if (!("pages" in input.dataset) || !input.files.length) return;
+  const button = input.form.querySelector("button");
+  button.disabled = true;
+  try {
+    if (input.files.length > 2) throw new Error("Choose one or two photos.");
+    const files = new DataTransfer();
+    for (const file of input.files) {
+      const photo = await createImageBitmap(file);
+      const add = async (name, from) => files.items.add(new File([(await draw(photo, 1400, from)).blob], name, { type: "image/jpeg" }));
+      await add("page.jpg");
+      if (Math.max(photo.width, photo.height) <= 1400) continue; // It's already all there
+      const [width, height] = [photo.width * 0.55, photo.height * 0.55];
+      for (const y of [0, photo.height - height]) for (const x of [0, photo.width - width]) await add("part.jpg", { x, y, width, height });
+    }
+    input.files = files.files;
+  } catch (error) {
+    input.value = "";
+    alert(/^Choose/.test(error.message) ? error.message : "This browser can’t read that photo. Try a JPEG or PNG.");
+  } finally {
+    button.disabled = false;
+  }
+});
+document.addEventListener("submit", (e) => {
+  const button = e.target.querySelector("[data-busy]");
+  if (!button || e.defaultPrevented) return;
+  button.dataset.label = button.textContent;
+  button.textContent = button.dataset.busy;
+});
+addEventListener("pageshow", () => {
+  for (const b of document.querySelectorAll("[data-label]")) b.textContent = b.dataset.label;
+});
+
 let shrinking = 0;
 document.addEventListener("change", async (e) => {
   const input = e.target;
@@ -201,16 +240,29 @@ const find = document.querySelector("[data-find]");
 if (find) {
   const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const rows = [...document.querySelectorAll(".found li")];
+  const on = {}; // The filters that are on, such as { type: "Main" }
   const filter = () => {
     const words = plain(find.value).split(/\s+/).filter(Boolean);
     let matches = 0;
     for (const row of rows) {
-      const match = words.every((w) => plain(row.textContent).includes(w));
+      const match = words.every((w) => plain(row.textContent).includes(w)) && Object.entries(on).every(([kind, value]) => row.dataset[kind] === value);
       if (match) matches++;
       row.hidden = !match && !row.querySelector("input").checked;
     }
     document.querySelector("[data-none]").hidden = matches > 0;
   };
+  const filters = document.querySelector("[data-filters]");
+  filters.hidden = false;
+  filters.addEventListener("click", (e) => {
+    const { kind } = e.target.dataset;
+    if (!kind) return;
+    const was = on[kind] === e.target.value;
+    // As in the library, Blue Apron and the meal types take each other's place.
+    for (const k of { all: Object.keys(on), type: ["source"], source: ["type"] }[kind] ?? []) delete on[k];
+    if (was) delete on[kind]; else if (kind !== "all") on[kind] = e.target.value;
+    for (const b of filters.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.kind === "all" ? !Object.keys(on).length : on[b.dataset.kind] === b.value);
+    filter();
+  });
   find.parentElement.hidden = false;
   find.addEventListener("input", filter);
   addEventListener("pageshow", filter); // Going back can bring the search's words back.

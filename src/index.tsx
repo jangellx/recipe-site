@@ -12,12 +12,13 @@ import { recipeFromText } from "./paste";
 import { SIZES, scaleRecipe } from "./scale";
 import { justCooked, markCooked, markDelivery, unmark } from "./cooked";
 import { findMissing, saveMissing, withoutExtras, withPhotos } from "./photos";
+import { readPhotos } from "./read-photo";
 import { shoppingList } from "./shopping";
 import { fromBase64, ownPhotosFirst, saveUploads, tidyUploads, withUploads } from "./uploads";
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
 import { chooseVariant, withVariants, type Offered } from "./variants";
 import { localDate } from "./weeks";
-import { AddPage, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, ShoppingPage, SORTS, type Mail, type Same, type Saved, type Session } from "./pages";
+import { AddPage, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, ShoppingPage, SORTS, type Mail, type PhotoRead, type Same, type Saved, type Session } from "./pages";
 
 type Env = {
   DB: D1Database;
@@ -25,6 +26,7 @@ type Env = {
   ACCESS_AUD: string;
   OWNER_EMAIL?: string;
   DEV_LOGIN?: string;
+  AI?: Ai; // Reads recipes from photos
 };
 export type App = { Bindings: Env; Variables: { session: string } };
 
@@ -251,9 +253,11 @@ const getVersion = async (c: Context<App>, id: string, version: string) => {
 app.post("/r/:id/version", async (c) => {
   const recipe = await getRecipe(c);
   if (!recipe) return c.notFound();
-  const draft = recipeFromText(String((await c.req.formData()).get("text") ?? ""));
+  const form = await c.req.formData();
+  const text = String(form.get("text") ?? "");
+  const draft = recipeFromText(text);
   // What a pasted recipe doesn't mention carries over.
-  return c.html(<EditPage recipe={recipe} draft={{ ...draft, title: draft.title || recipe.title, image: draft.image || recipe.image, source_url: recipe.source_url, type: recipe.type, description: draft.description || recipe.description }} />);
+  return c.html(<EditPage recipe={recipe} text={text} photo={form.has("photo") ? { pages: [] } : undefined} draft={{ ...draft, title: draft.title || recipe.title, image: draft.image || recipe.image, source_url: recipe.source_url, type: recipe.type, description: draft.description || recipe.description }} />);
 });
 app.post("/r/:id/restore", async (c) => {
   const id = c.req.param("id");
@@ -437,7 +441,7 @@ app.post("/mail/seen", async (c) => {
 app.get("/shopping", async (c) => {
   const [chosen, all, swaps, dates] = await c.env.DB.batch<any>([
     c.env.DB.prepare("SELECT recipes.*, size, shopping.variant AS chosen FROM shopping JOIN recipes ON id = recipe_id ORDER BY title COLLATE NOCASE"),
-    c.env.DB.prepare("SELECT id, title FROM recipes ORDER BY title COLLATE NOCASE"),
+    c.env.DB.prepare(`SELECT id, title, type, favorite, ${FROM_BLUE_APRON} AS blueApron, COALESCE(total_minutes, prep_minutes + cook_minutes) BETWEEN 1 AND 30 AS quick FROM recipes ORDER BY title COLLATE NOCASE`),
     c.env.DB.prepare("SELECT * FROM swaps WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY id"),
     c.env.DB.prepare("SELECT * FROM deliveries WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY date"),
   ]);
@@ -494,10 +498,21 @@ app.post("/add/text", async (c) => {
   const changed = await saveChanges(c.env.DB, text, localDate(now(), timeZone(c)));
   if (changed === "unknown recipe") return c.html(<MessagePage title="Recipe not found" text="That email is about a Blue Apron recipe that isn’t saved here. Add the recipe, then paste the email again." />, 422);
   if (changed) return c.redirect(`/r/${changed.id}?from=swapped`, 303);
+  return showDraft(c, text);
+});
+
+async function showDraft(c: Context<App>, text: string, photo?: PhotoRead) {
   const draft = recipeFromText(text);
   const { results } = await c.env.DB.prepare("SELECT id, title, source_url, created_at FROM recipes ORDER BY created_at DESC").all<Same & { source_url: string }>();
   const same = results.filter((r) => (sameText(r.title) && sameText(r.title) === sameText(draft.title)) || (draft.source_url && r.source_url === draft.source_url)).slice(0, 5);
-  return c.html(<EditPage draft={draft} same={same} text={text} zone={timeZone(c)} />);
+  return c.html(<EditPage draft={draft} same={same} text={text} photo={photo} zone={timeZone(c)} />);
+}
+
+app.post("/add/photo", async (c) => {
+  const files = (await c.req.formData()).getAll("pages").filter((f): f is File => typeof f !== "string" && (f as File).size > 0);
+  const read = await readPhotos(c.env.AI, files);
+  if ("error" in read) return c.html(<AddPage origin={new URL(c.req.url).origin} error={read.error} />, 422);
+  return showDraft(c, read.text, read);
 });
 
 // What the Save Recipe bookmark read from pages open in your own browser (src/bookmark.ts).

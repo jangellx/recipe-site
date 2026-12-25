@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shoppingList } from "../src/shopping.ts";
+import { aisleOf, byAisle } from "../src/aisles.ts";
+import { nameFirst, shoppingList } from "../src/shopping.ts";
 
 const list = (...recipes: string[][]) => shoppingList(recipes.map((ingredients, i) => ({ title: `R${i + 1}`, ingredients }))).map((i) => i.text);
 
@@ -34,5 +35,32 @@ test("weights, counts and names with commas add up properly", () => {
 
 test("different things stay apart, and each says where it's from", () => {
   assert.deepEqual(list(["1 cup white sugar"], ["1 cup brown sugar"]), ["1 cup brown sugar", "1 cup white sugar"]);
-  assert.deepEqual(shoppingList([{ title: "A", ingredients: ["1 egg"] }, { title: "B", ingredients: ["1 egg"] }]), [{ text: "2 eggs", from: ["A", "B"] }]);
+  assert.deepEqual(shoppingList([{ title: "A", ingredients: ["1 egg"] }, { title: "B", ingredients: ["1 egg"] }]), [{ text: "2 eggs", label: "Eggs, 2", from: ["A", "B"] }]);
+});
+
+test("the item comes before its amount", () => {
+  assert.deepEqual(shoppingList([{ title: "A", ingredients: ["½ lb apples"] }, { title: "B", ingredients: ["8 oz apples"] }])[0].label, "Apples, 1 lb");
+  assert.equal(shoppingList([{ title: "A", ingredients: ["1 each 15.5-oz can Pinto Beans"] }, { title: "B", ingredients: ["3 each 15.5-oz can Pinto Beans"] }])[0].label, "Pinto Beans, 4 × 15.5-oz can");
+  for (const [line, label] of [
+    ["1 cup unsalted butter, softened", "Unsalted butter, 1 cup"],
+    ["2 large eggs", "Large eggs, 2"],
+    ["1-2 apples", "Apples, 1-2"],
+    ["1 tbsp + 1 tsp olive oil", "Olive oil, 1 tbsp + 1 tsp"],
+    ["1 each 15.5-oz can Pinto Beans", "Pinto Beans, 1 × 15.5-oz can"],
+    ["2 cans black beans", "Black beans, 2 cans"],
+    ["2 Boneless, Skinless Chicken Breasts", "Boneless Skinless Chicken Breasts, 2"],
+    ["1 tbsp Spice Blend (Onion, Garlic & Salt)", "Spice Blend (Onion, Garlic & Salt), 1 tbsp"],
+    ["Salt and pepper", "Salt and pepper"],
+    ["pinch of salt", "Pinch of salt"],
+  ]) assert.equal(nameFirst(line), label);
+});
+
+test("items are grouped by aisle", () => {
+  for (const [line, aisle] of [
+    ["2 lb apples", "Produce"], ["1 can tomato sauce", "Cans & Jars"], ["1 bell pepper", "Produce"], ["½ tsp black pepper", "Spices & Seasonings"], ["pepper", "Spices & Seasonings"], ["Salt and pepper", "Spices & Seasonings"],
+    ["1 tsp dried thyme", "Spices & Seasonings"], ["2 sprigs thyme", "Produce"], ["1 cup peanut butter", "Cans & Jars"], ["1 oz Garlic & Herb Flavored Butter", "Dairy & Eggs"], ["4 cups chicken broth", "Cans & Jars"],
+    ["2 Boneless, Skinless Chicken Breasts", "Meat & Seafood"], ["1 lb ground beef", "Meat & Seafood"], ["1 onion, chopped", "Produce"], ["1 can (14 oz) diced tomatoes", "Cans & Jars"], ["1 bag frozen peas", "Frozen"],
+    ["1 tsp vanilla extract", "Baking"], ["3 potatoes", "Produce"], ["1 widget", "Other"], ["4 cloves garlic", "Produce"], ["2 cups all-purpose flour", "Baking"], ["1 cup jalapeño salsa", "Oils, Sauces & Condiments"],
+  ]) assert.equal(aisleOf(line), aisle, line);
+  assert.deepEqual(byAisle([{ text: "1 cup milk" }, { text: "2 lemons" }]).map((g) => g.aisle), ["Produce", "Dairy & Eggs"]);
 });

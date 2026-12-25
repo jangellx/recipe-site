@@ -12,6 +12,7 @@ import type { Gone, VariantChange } from "./deliveries";
 import { applySwaps, onlyNew, pieces, spokenIngredient, type Swap } from "./swaps";
 import type { Offered } from "./variants";
 import type { Item } from "./shopping";
+import { byAisle } from "./aisles";
 import { toConvection, usesOven } from "./convection";
 import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
@@ -505,8 +506,11 @@ const PhotoInput = ({ name, label, image }: { name: string; label: string; image
 /** A saved recipe with the same name as a pasted one. */
 export type Same = { id: string; title: string; created_at: number };
 
+/** What a draft was read from, if that was photos. `cut` means the recipe was too long to read to the end. */
+export type PhotoRead = { pages: string[]; cut?: boolean };
+
 /** Edits a saved recipe, or starts a new one, from a draft if there is one. `text` is what the draft was read from. */
-export function EditPage({ recipe, draft, same = [], text, zone = "UTC" }: { recipe?: Saved; draft?: Recipe; same?: Same[]; text?: string; zone?: string }) {
+export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }: { recipe?: Saved; draft?: Recipe; same?: Same[]; text?: string; photo?: PhotoRead; zone?: string }) {
   // With both, the draft is a new version of the recipe.
   const r = draft ?? recipe;
   const missing = draft && [!draft.title && "a title", !draft.ingredients.length && "ingredients", !draft.steps.length && "steps"].filter(Boolean);
@@ -516,17 +520,28 @@ export function EditPage({ recipe, draft, same = [], text, zone = "UTC" }: { rec
   return (
     <Layout title={recipe ? `${draft ? "New version of" : "Edit"} ${recipe.title}` : "New recipe"}>
       <h1>{recipe ? (draft ? `New version of ${recipe.title}` : "Edit recipe") : "New recipe"}</h1>
-      {missing && (
+      {missing && (missing.length > 0 || !photo) && (
         <p class="notice" role="status">
-          {missing.length ? `Couldn’t find ${missing.join(" or ")} in that text. Fill in what’s missing, then save.` : "Not saved yet. Check that everything landed in the right place, then save."}
+          {missing.length ? `Couldn’t find ${missing.join(" or ")} in that ${photo ? "photo" : "text"}. Fill in what’s missing, then save.` : "Not saved yet. Check that everything landed in the right place, then save."}
         </p>
+      )}
+      {photo && (
+        <section class="check-photo">
+          <p class="notice error" role="alert">
+            <strong>This was read from a photo, so check it before you save it.</strong> Compare every amount, time and temperature with the photo. Fractions such as ⅓ and ½ are the easiest to misread, and a mistake looks just like the rest.
+            {/\[unclear\]/i.test(text ?? "") && " Look for [unclear], which marks what couldn’t be read."}
+            {photo.cut && " The recipe was too long to read to the end, so the last part is missing."}
+          </p>
+          {photo.pages.map((page, i) => <img src={page} alt={photo.pages.length > 1 ? `Your photo, page ${i + 1}` : "Your photo"} />)}
+          {photo.pages.length > 0 && <p class="tip">The photo is only shown here for checking. It isn’t saved.</p>}
+        </section>
       )}
       {same.length > 0 && (
         <section class="same">
           <p><strong>You already have {same.length === 1 ? "this recipe" : "recipes with this name"}.</strong> Make this a new version to keep both together, or save it below as a separate recipe.</p>
           {same.map((s) => (
             <form method="post" action={`/r/${s.id}/version`}>
-              <input type="hidden" name="text" value={text} />
+              <input type="hidden" name="text" value={text} />{photo && <input type="hidden" name="photo" value="1" />}
               <a href={`/r/${s.id}`}>{s.title}</a> <span class="soft">Added <Day time={s.created_at} zone={zone} /></span>
               <button class="plain">Make it a new version</button>
             </form>
@@ -588,6 +603,14 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
     <form method="post" action="/add" class="search">
       <input name="url" inputmode="url" autocapitalize="off" autocomplete="off" required value={address} placeholder="Paste a recipe’s web address" aria-label="Recipe web address" />
       <button>Import</button>
+    </form>
+    </section>
+    <section class="real-site">
+    <h2>Read a recipe from a photo</h2>
+    <form method="post" action="/add/photo" class="edit paste" enctype="multipart/form-data">
+      <label>A cookbook page, a recipe card or a screenshot<small>One recipe at a time. If it’s on two pages, choose both photos.</small><input type="file" name="pages" accept="image/jpeg,image/png,image/webp" multiple required data-pages /></label>
+      <p class="actions"><button data-busy="Reading… up to a minute">Read photo</button></p>
+      <p class="tip">Cloudflare’s AI reads it. You check the result against the photo before anything is saved.</p>
     </form>
     </section>
     <h2>Paste a recipe as text</h2>
@@ -759,18 +782,42 @@ export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessio
 
 export type Shopping = { id: string; title: string; size: string; chosen: string };
 
-export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items: Item[]; all: { id: string; title: string }[] }) => (
+/** A recipe that can be put on the list, with what the filters go by. */
+export type Choice = { id: string; title: string; type: string; favorite: number; blueApron: number; quick: number };
+
+/** The library's filters, for public/app.js to use here without losing what's checked. */
+const ChoiceFilters = ({ all }: { all: Choice[] }) => {
+  const Filter = ({ kind, value, children }: { kind: string; value: string; children?: any }) => <button type="button" data-kind={kind} value={value} aria-pressed="false">{children}</button>;
+  return (
+    <div class="types filters" role="group" aria-label="Filters" data-filters hidden>
+      <button type="button" data-kind="all" aria-pressed="true">All</button>
+      <span>
+        <Filter kind="favorite" value="1">♥ Favorites</Filter>
+        {all.some((r) => r.blueApron) && <Filter kind="source" value="1">Blue Apron</Filter>}
+      </span>
+      <span><Filter kind="quick" value="1">30 min or less</Filter></span>
+      <span>{TYPES.filter((t) => all.some((r) => r.type === t)).map((t) => <Filter kind="type" value={t}>{t}</Filter>)}</span>
+    </div>
+  );
+};
+
+export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items: Item[]; all: Choice[] }) => (
   <Layout title="Shopping list">
     <h1>Shopping list</h1>
     {items.length > 0 && (
       <>
-        <ul class="shopping">
-          {items.map((i) => (
-            <li><label><input type="checkbox" data-item={i.text} /><span>{i.text}{chosen.length > 1 && <small>{i.from.join(", ")}</small>}</span></label></li>
-          ))}
-        </ul>
+        {byAisle(items).map(({ aisle, items }) => (
+          <section>
+            <h2 class="aisle">{aisle}</h2>
+            <ul class="shopping">
+              {items.map((i) => (
+                <li><label><input type="checkbox" data-item={i.text} /><span>{i.label}{chosen.length > 1 && <small>{i.from.join(", ")}</small>}</span></label></li>
+              ))}
+            </ul>
+          </section>
+        ))}
         <p class="actions">
-          <button type="button" class="plain" data-copy={items.map((i) => i.text).join("\n")}>Copy list</button>
+          <button type="button" class="plain" data-copy={byAisle(items).flatMap((g) => g.items.map((i) => i.label)).join("\n")}>Copy list</button>
           <span class="soft">Check anything you already have. Similar items next to each other may be the same thing.</span>
         </p>
         <h2>Recipes</h2>
@@ -793,9 +840,10 @@ export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items
     <details open={!items.length}>
       <summary>Choose recipes</summary>
       <p class="find" hidden><input type="search" data-find placeholder="Search by name" aria-label="Search recipes by name" autocomplete="off" /></p>
+      <ChoiceFilters all={all} />
       <form method="post" action="/shopping/choose">
         <ul class="found">
-          {all.map((r) => <li><label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><span>{r.title}</span></label></li>)}
+          {all.map((r) => <li data-type={r.type} data-favorite={r.favorite} data-source={r.blueApron} data-quick={r.quick ?? 0}><label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><span>{r.title}</span></label></li>)}
         </ul>
         <p class="tip" data-none hidden>No other recipes match.</p>
         <button>Update list</button>

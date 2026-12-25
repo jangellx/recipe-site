@@ -15,7 +15,7 @@ for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/r/abc/edit", "/
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
 }
-for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/r/abc/delete", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
+for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/add/photo", "/r/abc/delete", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
   assert.equal((await go(path, { form: { a: "1" }, signedIn: false })).status, 401, path);
 }
 
@@ -113,8 +113,8 @@ await go(`${last}/delete`, { form: { a: "1" } });
   assert.equal(changed.match(/<del>½ cup Sour Cream<\/del> <ins><span data-other="about 115 g">½ cup<\/span> Greek Yogurt<\/ins>/g)?.length, 1);
   assert.match(changed, /"½ cup Greek Yogurt \(in place of Sour Cream\)"[^]*Add the greek yogurt \(½ cup\)\./);
   await go("/shopping/add", { form: { id: at.slice(3), size: "", variant: "b2" } });
-  assert.match(await (await go("/shopping")).text(), /10 oz Pork/);
-  assert.match(await (await go("/shopping")).text(), /¼ cup Greek Yogurt/);
+  assert.match(await (await go("/shopping")).text(), /Pork[^<]*, 10 oz/);
+  assert.match(await (await go("/shopping")).text(), /Greek Yogurt, ¼ cup/);
   assert.equal((await go(`${at}/unswap`, { form: { swap: changed.match(/name="swap" value="(\d+)"/)[1], back: at } })).headers.get("location"), `${at}?from=unswapped`);
   assert.doesNotMatch(await see(), /<del>/);
   assert.equal((await go("/add/text", { form: { text: mail.replace("Smoke v", "Unknown") } })).status, 422);
@@ -441,7 +441,14 @@ assert.equal((await page$()).match(/<ol class="steps">[^]*?<\/ol>/)[0], before.m
 // Shopping list. Anything already on it is left there.
 await go("/shopping/add", { form: { id: path.slice(3), size: "double", back: `${path}?size=double` } });
 assert.match(await page$(), /On your shopping list/);
-assert.match(await (await go("/shopping")).text(), /data-find/);
+assert.match(await (await go("/shopping")).text(), /data-find[^]*data-filters/);
+{
+  const notPhoto = new FormData();
+  notPhoto.append("pages", new Blob(["not a photo"]), "page.jpg");
+  const res = await go("/add/photo", { form: notPhoto });
+  assert.equal(res.status, 422);
+  assert.match(await res.text(), /isn’t a photo/);
+}
 assert.match(await (await go("/shopping")).text(), new RegExp(`${path}\\?size=double`));
 await go("/shopping/remove", { form: { id: path.slice(3) } });
 assert.ok(!(await (await go("/shopping")).text()).includes(`${path}?`));
