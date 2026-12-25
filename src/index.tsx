@@ -291,7 +291,7 @@ app.post("/r/:id/refresh", async (c) => {
   const sorry = (text: string) => c.html(<MessagePage title="Not updated" text={`${text} Your recipe hasn’t changed.`} />, 422);
   const page = await fetchPage(saved.source_url, new URL(c.req.url).hostname);
   if ("error" in page) {
-    return sorry(page.blocked ? `${new URL(saved.source_url).hostname} only shows its pages to a person’s browser. Open the recipe there and use the Save Recipe bookmark, which offers to update it.` : page.error);
+    return sorry(page.blocked ? `${new URL(saved.source_url).hostname} only shows its pages in a browser. Open the recipe there and use the Save Recipe bookmark, which offers to update it.` : page.error);
   }
   const site = importRecipe(ldJsonFromHtml(page.html), page.url);
   if (!site) return sorry("That page no longer has recipe data to read.");
@@ -481,7 +481,7 @@ app.post("/add", async (c) => {
   if ("error" in page) return c.html(<AddPage origin={origin} address={address} error={page.error} />, 422);
   const blocks = ldJsonFromHtml(page.html);
   const recipe = importRecipe(blocks, page.url);
-  if (!recipe) return c.html(<AddPage origin={origin} address={address} error="That page has no recipe data to import. You can type it in instead." />, 422);
+  if (!recipe) return c.html(<AddPage origin={origin} address={address} error="That page has no recipe data to import. You can add it manually instead." />, 422);
   const existing = await bySource(c, recipe.source_url);
   if (existing) return c.html(<ConfirmPage groups={[{ found: [{ pick: "0-0", recipe, existing }] }]} newer={Boolean(newer(existing, recipe))} photos={findMissing([{ ...recipe, variants: [], variant: "" }], await loadSaved(c.env.DB)).length} gone={[]} changes={[]} missing={[]} page={JSON.stringify({ url: page.url, blocks })} zone={timeZone(c)} />);
   return addAndShow(c, recipe);
@@ -519,7 +519,7 @@ app.post("/add/:step{preview|page}", async (c) => {
   const form = await c.req.formData();
   const page = String(form.get("page"));
   const { recipes, order, missing } = readBookmark(page);
-  if (!recipes.length) return c.html(<AddPage origin={new URL(c.req.url).origin} error="That page has no recipe data to import. You can type it in instead." />, 422);
+  if (!recipes.length) return c.html(<AddPage origin={new URL(c.req.url).origin} error="That page has no recipe data to import. You can add it manually instead." />, 422);
 
   const zone = timeZone(c);
   const saved = await loadSaved(c.env.DB);

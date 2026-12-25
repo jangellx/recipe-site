@@ -588,14 +588,14 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
     </form>
     </section>
     <h2>Paste a recipe as text</h2>
-    <form method="post" action="/add/text" class="edit">
+    <form method="post" action="/add/text" class="edit paste">
       <textarea name="text" rows={7} required aria-label="Recipe text" placeholder="Paste a whole recipe, such as one from ChatGPT or Claude, or an email from Blue Apron about a changed ingredient"></textarea>
-      <p class="actions"><button>Read recipe</button><a href="/new">Type one in instead</a></p>
+      <p class="actions"><button>Import text</button><a href="/new">Add manually</a></p>
     </form>
     <div class="apart">
     <section class="real-site">
-    <h2>Blue Apron and other protected sites</h2>
-    <p>Some sites only show their pages to a person’s browser. For those, use this bookmark while you’re looking at the recipe.</p>
+    <h2>Adding from Blue Apron and other protected sites</h2>
+    <p>Some sites only show their pages in a browser. For those, use this bookmark while you’re looking at the recipe.</p>
     <p>On <a href="https://www.blueapron.com/orders">Blue Apron’s orders page</a>, it can add a whole delivery, or all the upcoming ones. Use it again after you change an order: new recipes are added, and it offers to remove the ones you’re no longer getting.</p>
     <p class="actions">
       <a class="button" href={bookmark(origin)} data-bookmark>Save Recipe</a>
