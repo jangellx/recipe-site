@@ -64,6 +64,8 @@ A recipe page has ¼×, ½×, 1× and 2× (`?size=quarter`, `?size=half`, `?size
 
 Where a line gives both volume and weight, only one shows (`?units=weight`, `src/units.ts`).
 
+Tap a dotted amount, in the ingredients or the steps, to switch it between volume and weight; tap again to switch back. If the recipe gives only one, the other is an estimate, "about 120 g", from what a cup of that ingredient weighs (`src/convert.ts`). Ingredients whose weight isn't known, or varies too much, can't be tapped.
+
 ## Amounts in the steps
 
 "Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. The page also has each ingredient in bold; HomeView gets plain text, as its recipe data has no way to say bold. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.

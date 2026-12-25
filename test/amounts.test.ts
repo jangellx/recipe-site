@@ -14,7 +14,7 @@ test("says how much of each ingredient", () => {
   assert.equal(one(["Butter 1 tablespoon", "Apples 2, peeled"], "Melt butter and add the apples."), "Melt butter (1 tablespoon) and add the apples (2).");
   assert.equal(one(["1 ½ oz Feta Cheese"], "Add the feta (crumbling it first)."), "Add the feta (1 ½ oz, crumbling it first).");
   const marked = withAmounts({ ingredients: ["1 cup rice"], steps: [{ title: "", text: "Add rice." }] } as unknown as Recipe)[0].text;
-  assert.deepEqual(namePieces(marked).flatMap((p) => (typeof p === "string" ? amountPieces(p) : p)), ["Add ", { name: "rice" }, " (", { amount: "1 cup" }, ")."]);
+  assert.deepEqual(namePieces(marked).flatMap((p) => (typeof p === "string" ? amountPieces(p) : p)), ["Add ", { name: "rice" }, " (", { amount: "1 cup", other: "", added: true }, ")."]);
 });
 
 test("says it once, where it's used", () => {

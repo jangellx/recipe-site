@@ -2,6 +2,7 @@
 // schema.org JSON-LD that Safari on HomeView builds its cooking view from:
 // https://webkit.org/blog/18608/safari-on-apple-homeview/
 
+import { withoutOthers } from "./convert.ts";
 import { readNutrition, toSchema, type Nutrition } from "./nutrition.ts";
 
 export const TYPES = ["Main", "Side", "Soup & Salad", "Breakfast", "Appetizer", "Bread", "Dessert", "Drink", "Sauce", "Other"] as const;
@@ -261,12 +262,13 @@ function sentences(text: string): string[] {
 export function toSlides(steps: Step[]): Step[] {
   return steps.flatMap((step, n) => {
     const { title, text } = step;
-    if (text.length <= MAX_SLIDE) return [step];
+    const long = (s: string) => withoutOthers(s).length;
+    if (long(text) <= MAX_SLIDE) return [step];
     const slides: string[] = [];
     for (const s of sentences(text)) {
       const last = slides.at(-1);
       // A short tail such as "Enjoy!" stays with the sentence before it.
-      if (last && (last.length + s.length < MAX_SLIDE || s.length < 30)) slides[slides.length - 1] = `${last} ${s}`;
+      if (last && (long(last) + long(s) < MAX_SLIDE || long(s) < 30)) slides[slides.length - 1] = `${last} ${s}`;
       else slides.push(s);
     }
     // Named after the step they're part of, so the pieces don't pass for steps of their own.

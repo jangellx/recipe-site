@@ -5,19 +5,24 @@
 // much of it, the step is left as it is.
 import type { Recipe, Step } from "./recipe.ts";
 import { NUMBER, SIZES, parse, scaleIngredient, show, tidyDecimals } from "./scale.ts";
+import { estimate, given, markStep, withOther } from "./convert.ts";
 import { chooseUnits } from "./units.ts";
 
 // Marks an added amount, between characters no recipe has, so that the page can make it stand out.
 const [OPEN, CLOSE] = ["\u0004", "\u0005"];
 // And around an ingredient's name. A swap can take one of a pair with it, so a lone one is ignored.
 const [NAME, NAMED] = ["\u0006", "\u0007"];
-export const plainAmounts = (text: string) => text.replace(/[\u0004-\u0007]/g, "");
+export const plainAmounts = (text: string) => text.replace(/\u0008[^\u0005\u000f]*/g, "").replace(/[\u0004-\u0007\u000e\u000f]/g, "");
 /** The text in pieces, for making the ingredients bold. What's in them can still have other marks. */
 export const namePieces = (text: string) =>
   text.split(/(\u0006[^\u0006\u0007]*\u0007)/).map((s) => (/^\u0006.*\u0007$/s.test(s) ? { name: s.slice(1, -1) } : s.replace(/[\u0006\u0007]/g, ""))).filter(Boolean);
-/** The text in pieces, for styling the amounts. */
+/** The text in pieces, for styling the amounts. `other` is what tapping one shows, from src/convert.ts. */
 export const amountPieces = (text: string) =>
-  text.split(/(\u0004[^\u0005]*\u0005)/).filter(Boolean).map((s) => (s[0] === OPEN ? { amount: s.slice(1, -1) } : s));
+  text.split(/(\u0004[^\u0005]*\u0005|\u000e[^\u000f]*\u000f)/).filter(Boolean).map((s) => {
+    if (s[0] !== OPEN && s[0] !== "\u000e") return s;
+    const [amount, other = ""] = s.slice(1, -1).split("\u0008");
+    return { amount, other, added: s[0] === OPEN };
+  });
 
 // ---------- The ingredients ----------
 
@@ -50,6 +55,8 @@ const NOT_FOOD = /\b(?:tray|foil|parchment|skewers?|toothpicks?|liners?|twine|ba
 type Item = {
   /** The ways to name it, each a list of words. */
   names: string[][]; ends: Set<string>[]; amount: string; divided: boolean;
+  /** The line it's from, and the other measurement that line gives, if it does. */
+  line: string; own: string;
   /** Counted, such as 2 eggs, not measured. */
   counted: boolean;
   /** How much is left, from 1 to 0, or null once that can't be told. */
@@ -77,7 +84,7 @@ function readIngredient(raw: string, units: string): Item | null {
     if (name[i] === "powder" && name[i - 1] === "cocoa") all.add("cocoa");
     return all;
   });
-  return { names, ends, amount: /\p{L}|\d|[^\s\w]/u.test(amount) ? amount : "", divided, counted: new RegExp(`^${NUMBER}$`, "iu").test(amount), left: 1, spent: 0, prepared: -1, done: false };
+  return { line: (lead?.[2] ?? trail?.[1] ?? "").trim(), own: given(raw, units), names, ends, amount: /\p{L}|\d|[^\s\w]/u.test(amount) ? amount : "", divided, counted: new RegExp(`^${NUMBER}$`, "iu").test(amount), left: 1, spent: 0, prepared: -1, done: false };
 }
 
 /** How well some words name an ingredient: none, or more for each word they share. */
@@ -99,7 +106,7 @@ function fit(said: string[], item: Item): number {
 // ---------- The steps ----------
 
 /** An amount the recipe gives itself, to be shown at another size. */
-type Written = { step: number; at: number; amount: string; inside: boolean };
+type Written = { step: number; at: number; amount: string; inside: boolean; item: Item };
 type Name = { step: number; from: number; to: number };
 type Mention = { step: number; from: number; to: number; item: Item; prep: boolean; how: "all" | "some" | "part" | "rest" | "given"; part: number; given: string };
 
@@ -161,8 +168,8 @@ function findMentions(steps: Step[], items: Item[]): { mentions: Mention[]; writ
       const between = given && !NOT_BETWEEN.test(given[2]);
       const each = /^\s*(?:\([^()]*\)\s*)?(?:on|onto|in|into|for|to|over)\s+each\b/i.test(text.slice(to)) || SKIP.test(clause);
       const after = new RegExp(`^\\s*\\(\\s*(?:about\\s+)?(${ONE})`, "iu").exec(text.slice(to));
-      if (after) written.push({ step, at: to + after[0].trimEnd().length, amount: after[1].trim(), inside: true });
-      else if (between && !each) written.push({ step, at: to, amount: given[1].trim(), inside: false });
+      if (after) written.push({ step, at: to + after[0].trimEnd().length, amount: after[1].trim(), inside: true, item });
+      else if (between && !each) written.push({ step, at: to, amount: given[1].trim(), inside: false, item });
       // Two sugars, and it only says "sugar".
       if (tied) continue;
 
@@ -208,23 +215,36 @@ function tell(amount: string, by: number): string {
     .replace(new RegExp(`^(${NUMBER}) (?=\\(?\\d)(.*\\b(?:can|jar|bag|package|bottle|packet))$`, "iu"), (_, n, rest) => (parse(n) > 1 ? `${n} × ${rest}s` : `${n} of a${/^\(?(?:8|11|18)/.test(rest) ? "n" : ""} ${rest}`)).trim();
 }
 
-/** Adds the amounts, at the size and in the units being shown. Do this before swapping ingredients. */
-export function withAmounts(r: Recipe, size = "", units = ""): Step[] {
+/** The amount to add, with what tapping it shows. `lead` is any words before it. */
+function telling(item: Item, amount: string, by: number, lead = ""): string {
+  const told = tell(amount, by);
+  const other = amount === item.amount && item.own ? tell(item.own, by) : estimate(told, item.line);
+  return withOther(lead + told, other && lead + other);
+}
+
+/**
+ * Adds the amounts, at the size and in the units being shown. Do this before swapping ingredients.
+ * `now` is the ingredients after swapping: a cup of the new one may not weigh the same.
+ */
+export function withAmounts(r: Recipe, size = "", units = "", now = r.ingredients): Step[] {
   const by = Object.hasOwn(SIZES, size) ? SIZES[size].by : 1;
-  const items = r.ingredients.map((i) => readIngredient(i, units)).filter((i) => i !== null);
+  const items = r.ingredients.map((i, n) => {
+    const item = readIngredient(i, units);
+    return item && now[n] !== i ? { ...item, line: readIngredient(now[n], units)?.line ?? "", own: "" } : item;
+  }).filter((i) => i !== null);
   const { mentions, written, names } = findMentions(r.steps, items);
   const added: { step: number; at: number; amount: string; inside?: boolean }[] = [];
   // Next to amounts that follow the size, the recipe's own would mislead if they didn't.
   if (by !== 1) for (const w of written) {
     // Blue Apron's "(or 2 tablespoons for 4 servings)" has said it.
     if (by > 1 && /^\s*\([^()]*servings/.test(r.steps[w.step].text.slice(w.at))) continue;
-    added.push({ ...w, amount: `${SIZES[size].word}: ${tell(w.amount, by)}` });
+    added.push({ ...w, amount: telling(w.item, w.amount, by, `${SIZES[size].word}: `) });
   }
   mentions.forEach((m, i) => {
     const { item } = m;
     const others = mentions.slice(i + 1).filter((o) => o.item === item);
     const add = (part: number, lead = "") => {
-      if (item.amount && part > 0.001) added.push({ step: m.step, at: m.to, amount: lead + tell(item.amount, by * part) });
+      if (item.amount && part > 0.001) added.push({ step: m.step, at: m.to, amount: telling(item, item.amount, by * part, lead) });
     };
     if (m.how === "given") {
       // Your own words give the amount, and at another size they'd no longer match what's left.
@@ -273,6 +293,7 @@ export function withAmounts(r: Recipe, size = "", units = ""): Step[] {
       else text = open ? `${text.slice(0, at)} (${OPEN}${amount}${CLOSE}, ${text.slice(at + open[0].length)}` : `${text.slice(0, at)} (${OPEN}${amount}${CLOSE})${text.slice(at)}`;
     }
     while (mine.length) markName(mine.pop()!);
+    text = markStep(text);
     return text === s.text ? s : { ...s, text };
   });
 }

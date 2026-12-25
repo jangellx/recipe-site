@@ -36,6 +36,23 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+// Tapping an amount measures it the other way, by weight or by volume, and tapping again changes it back.
+for (const m of document.querySelectorAll("[data-other]")) {
+  m.setAttribute("role", "button");
+  m.tabIndex = 0;
+  m.title = "Weight or volume";
+}
+const remeasure = (e) => {
+  const m = e.target.closest("[data-other]");
+  if (!m) return;
+  e.preventDefault(); // In a checklist, it isn't checking the ingredient off
+  [m.textContent, m.dataset.other] = [m.dataset.other, m.textContent];
+};
+document.addEventListener("click", remeasure);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") remeasure(e);
+});
+
 // Phone photos are several megabytes. This makes them small enough to keep, and drops where they were taken.
 async function shrink(file, longest) {
   const photo = await createImageBitmap(file);

@@ -17,6 +17,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/bookmark.ts` | The script that runs on other sites, for the bookmark and the iPhone shortcut |
 | `src/deliveries.ts`, `src/variants.ts`, `src/swaps.ts`, `src/weeks.ts` | Blue Apron |
 | `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
+| `src/convert.ts` | The weight or volume an amount changes to when it's tapped |
 | `src/uploads.ts` | Photos you add yourself |
 | `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
 | `src/nutrition.ts`, `src/loseit.ts` | Calories and the rest, and the Lose It! button |
@@ -69,6 +70,13 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - A wrong amount is worse than none. When a step is unclear, `withAmounts` should leave it alone; add the case to `test/amounts.test.ts`.
 - After changing it, read what it does to every saved recipe and variant, at each size. Real wording varies more than the tests do.
 - Do it before `applySwaps`, which is always last.
+
+## Weight and volume
+
+- `src/convert.ts` has what a cup of each ingredient weighs. A name has to end with an entry's words, so "sugar snap peas" isn't sugar. Add lookalikes above it with a 0, and to `test/convert.test.ts`.
+- Take new weights from King Arthur Baking or the USDA. Leave out what varies a lot: kosher salt weighs twice as much from one brand as another.
+- An estimate always says "about". When the recipe gives both measurements, its own is used instead.
+- Estimates are only for tapping. They stay out of the JSON-LD, the shopping list and what's saved.
 
 ## The Cook page
 

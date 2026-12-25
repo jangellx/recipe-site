@@ -6,6 +6,7 @@ import type { Child } from "hono/jsx";
 import { raw } from "hono/html";
 import { bookmark } from "./bookmark";
 import { scaleRecipe, SIZES } from "./scale";
+import { given, markIngredient, withoutOthers } from "./convert";
 import { chooseUnits, UNITS, unitsMatter } from "./units";
 import type { Gone, VariantChange } from "./deliveries";
 import { applySwaps, onlyNew, pieces, spokenIngredient, type Swap } from "./swaps";
@@ -247,7 +248,15 @@ export type Version = { id: string; replaced_at: number | null };
 
 /** What Blue Apron replaced is crossed out, with the new one after it. Added amounts stand out. */
 const Swapped = ({ text, timers }: { text: string; timers?: boolean }) => (
-  <>{pieces(text).map((p) => (typeof p === "string" ? amountPieces(p).map((a) => (typeof a === "string" ? (timers ? <Timed text={a} /> : a) : <b class="amount">{a.amount}</b>)) : <><del>{p.original}</del> <ins>{p.now}</ins></>))}</>
+  <>{pieces(text).map((p) => (typeof p === "string" ? <Measured text={p} timers={timers} /> : <><del>{plainAmounts(p.original)}</del> <ins><Measured text={p.now} /></ins></>))}</>
+);
+/** Amounts that can be tapped to measure the other way, which public/app.js does. */
+const Measured = ({ text, timers }: { text: string; timers?: boolean }) => (
+  <>{amountPieces(text).map((a) => {
+    if (typeof a === "string") return timers ? <Timed text={a} /> : a;
+    const said = a.other ? <span data-other={a.other}>{a.amount}</span> : a.amount;
+    return a.added ? <b class="amount">{said}</b> : said;
+  })}</>
 );
 /** Times as buttons that start a timer, which public/cook.js does. */
 const Timed = ({ text }: { text: string }) => (
@@ -261,8 +270,9 @@ const Changed = ({ text, timers }: { text: string; timers?: boolean }) => (
 /** The recipe in the size and units asked for, with what Blue Apron replaced. */
 function asShown(recipe: Saved, swaps: Swap[], convection: boolean, size: string, units: string) {
   const scaled = scaleRecipe(recipe, size);
-  const amounts = withAmounts(recipe, size, units);
-  return { scaled, r: applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps) };
+  const amounts = withAmounts(recipe, size, units, applySwaps(recipe, swaps).ingredients.map(onlyNew));
+  const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps);
+  return { scaled, r: { ...r, ingredients: r.ingredients.map((i, n) => markIngredient(i, n < scaled.ingredients.length ? given(scaled.ingredients[n], units) : "")) } };
 }
 
 /** Two circles checked and one still to do, like a list in Reminders. */
@@ -294,7 +304,7 @@ export function CookPage({ recipe, swaps, convection, size, units, back, cooked 
           {list}
         </section>
         {slides.map((s, i) => (
-          <section class={s.text.length > (s.image ? 150 : 250) ? "slide long" : "slide"} data-name={s.name}>
+          <section class={withoutOthers(s.text).length > (s.image ? 150 : 250) ? "slide long" : "slide"} data-name={s.name}>
             <div class="slide-top"><h2>{s.title}</h2><small>{i + 1} of {slides.length}</small></div>
             {s.image ? <div class="with-photo"><p><Changed text={s.text} timers /></p><img src={s.image} alt="" /></div> : <p><Changed text={s.text} timers /></p>}
             {/* public/app.js takes this away on HomeView, where opening the recipe already counted. */}
@@ -342,7 +352,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
     image: whole(r.image) ?? "",
     title: [r.title, [variant && r.variants.find((v) => v.id === variant)?.name, size && SIZES[size].label].filter(Boolean).join(", ")].filter(Boolean).join(" (") + (variant || size ? ")" : ""),
     description: [r.notes && `My notes: ${r.notes}`, ...swaps.map((s) => `${changeText(s)} ${s.note}`.trim()), r.description].filter(Boolean).join("\n\n"),
-    ingredients: r.ingredients.map(spokenIngredient),
+    ingredients: r.ingredients.map((i) => spokenIngredient(plainAmounts(i))),
     steps: r.steps.map((s) => ({ ...s, image: whole(s.image), text: plainAmounts(onlyNew(s.text)) })),
   };
   // Blue Apron gives active and total time, which are the same when nothing cooks unattended.
