@@ -5,9 +5,30 @@ import { chooseUnits } from "./units.ts";
 export type Item = { text: string; from: string[] };
 
 const SPOONS: Record<string, number> = { cup: 48, tablespoon: 3, tbsp: 3, teaspoon: 1, tsp: 1 }; // In teaspoons
-const SAME: Record<string, string> = { ounce: "oz", pound: "lb", gram: "g", kilogram: "kg", clove: "clove", can: "can", bunch: "bunch", sprig: "sprig" };
-const UNIT = "cups?|tablespoons?|tbsps?|teaspoons?|tsps?|ounces?|oz|pounds?|lbs?|grams?|g|kilograms?|kg|ml|cloves?|sprigs?|bunch";
+const SAME: Record<string, string> = { bunche: "bunch", ounce: "oz", pound: "lb", gram: "g", kilogram: "kg", clove: "clove", can: "can", bunch: "bunch", sprig: "sprig" };
+const UNIT = "cups?|tablespoons?|tbsps?|teaspoons?|tsps?|ounces?|oz|pounds?|lbs?|grams?|g|kilograms?|kg|ml|cloves?|sprigs?|bunch(?:es)?|cans?";
 const LINE = new RegExp(`^\\s*(${NUMBER})\\s*(?:(${UNIT})\\b\\.?)?\\s+(?:of\\s+)?(\\p{L}.*)$`, "iu");
+
+// In "boneless, skinless chicken breasts" the name comes after the comma, not before it.
+const DESCRIBED = /^((?:boneless|skinless|bone-in|skin-on|peeled|deveined|fresh|frozen|raw|ripe|cooked|dried|low-sodium|unsalted|grass-fed|thinly sliced|center-cut)),\s*(?=\p{L})/iu;
+
+const PLURALS: [RegExp, string][] = [
+  [/\b(potato|tomato|mango|peach)$/i, "$1es"],
+  [/\b(egg|onion|lemon|lime|orange|apple|banana|pear|avocado|carrot|shallot|scallion|cucumber|pepper|thigh|breast|tortilla|pita)$/i, "$1s"],
+];
+/** "clove" for one, "cloves" for more. */
+const unitText = (unit: string, n: number) => (n <= 1 || !/^(?:clove|sprig|can|bunch)$/.test(unit) ? unit : unit === "bunch" ? "bunches" : `${unit}s`);
+
+/** Pounds with ounces, or kilograms with grams, become one amount. */
+function joinWeights(amounts: Map<string, number>) {
+  for (const [small, large, size] of [["oz", "lb", 16], ["g", "kg", 1000]] as const) {
+    if (!amounts.has(small) || !amounts.has(large)) continue;
+    const total = amounts.get(small)! + amounts.get(large)! * size;
+    const neat = Number.isInteger((total / size) * 4); // Quarters, such as 1¼ lb
+    amounts.delete(neat ? small : large);
+    amounts.set(neat ? large : small, neat ? total / size : total);
+  }
+}
 
 const singular = (word: string) => word.replace(/(?<=o)es$|(?<![su])s$/, "");
 
@@ -15,10 +36,10 @@ const singular = (word: string) => word.replace(/(?<=o)es$|(?<![su])s$/, "");
 function read(line: string) {
   const m = LINE.exec(line);
   if (!m || /^(?:to|or|x)\s/i.test(m[3]) || /\+/.test(m[3])) return null;
-  const name = m[3].replace(/\([^()]*(?:\([^()]*\)[^()]*)*\)/g, " ").replace(/,.*$/, "").replace(/[*†]+/g, "").replace(/\s+/g, " ").trim();
+  const name = m[3].replace(/\([^()]*(?:\([^()]*\)[^()]*)*\)/g, " ").replace(/\s+/g, " ").trim().replace(DESCRIBED, "$1 ").replace(DESCRIBED, "$1 ").replace(/,.*$/, "").replace(/[*†]+/g, "").trim();
   if (!name) return null;
   const unit = singular((m[2] ?? "").toLowerCase());
-  return { n: parse(m[1]), unit: SAME[unit] ?? unit, name, key: name.toLowerCase().split(" ").map(singular).join(" ") };
+  return { n: parse(m[1]), unit: SAME[unit] ?? unit, name, key: name.toLowerCase().split(" ").map(singular).join(" ").replace(/^large egg$/, "egg") }; // Recipes mean large ones
 }
 
 const spoonsToText = (teaspoons: number) => {
@@ -49,11 +70,12 @@ export function shoppingList(recipes: { title: string; ingredients: string[] }[]
       if (p.unit in SPOONS) teaspoons += p.n * SPOONS[p.unit];
       else others.set(p.unit, (others.get(p.unit) ?? 0) + p.n);
     }
-    const amounts = [...others].map(([unit, n]) => `${show(n)}${unit ? ` ${unit === "clove" || unit === "sprig" ? unit + (n > 1 ? "s" : "") : unit}` : ""}`);
+    joinWeights(others);
+    const amounts = [...others].map(([unit, n]) => `${show(n)}${unit && ` ${unitText(unit, n)}`}`);
     if (teaspoons) amounts.push(spoonsToText(teaspoons));
     // The longest name is the plural, if the lines differ.
     let name = parts.map((p) => p.name).reduce((a, b) => (b.length > a.length ? b : a));
-    if ((others.get("") ?? 0) > 1) name = name.replace(/\b(egg|onion|lemon|lime|carrot|shallot|pepper)$/i, "$1s");
+    if ((others.get("") ?? 0) > 1) for (const [one, many] of PLURALS) name = name.replace(one, many);
     return { text: `${amounts.join(" + ")} ${name}`, from: [...from] };
   });
 }

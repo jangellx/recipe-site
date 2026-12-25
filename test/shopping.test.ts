@@ -16,6 +16,22 @@ test("adds up the same ingredient and leaves the rest as written", () => {
   assert.deepEqual(list(["½ large egg (beat 1, use about 1½ tbsp), beaten"]), ["½ large egg, beaten"]);
 });
 
+test("weights, counts and names with commas add up properly", () => {
+  assert.deepEqual(list(["0.5 pounds apples"], ["½ lb apples, sliced"]), ["1 lb apples"]);
+  assert.deepEqual(list(["8 oz apples"], ["½ lb apples"]), ["1 lb apples"]);
+  assert.deepEqual(list(["3 oz apples"], ["1 lb apples"]), ["19 oz apples"]);
+  assert.deepEqual(list(["500 g flour"], ["1 kg flour"]), ["1 ½ kg flour"]);
+  assert.deepEqual(list(["1 lb apples"], ["2 apples"]), ["1 lb + 2 apples"]);
+  assert.deepEqual(list(["1 apple"], ["1 apple"]), ["2 apples"]);
+  assert.deepEqual(list(["1 tomato"], ["1 tomato"]), ["2 tomatoes"]);
+  assert.deepEqual(list(["1 can black beans"], ["1 can black beans"]), ["2 cans black beans"]);
+  assert.deepEqual(list(["1 bunch dill"], ["2 bunches dill"]), ["3 bunches dill"]);
+  assert.deepEqual(list(["2 potatoes peeled, diced"], ["1 potato peeled, sliced"]), ["3 potatoes peeled"]);
+  assert.deepEqual(list(["2 large eggs"], ["1 egg"]), ["3 large eggs"]);
+  assert.deepEqual(list(["2 Boneless, Skinless Chicken Breasts"], ["2 Boneless, Skinless Chicken Breasts"], ["4 Boneless, Skinless Chicken Thighs"], ["2 Boneless, Center-Cut Pork Chops"]),
+    ["4 Boneless Skinless Chicken Breasts", "2 Boneless, Center-Cut Pork Chops", "4 Boneless, Skinless Chicken Thighs"]);
+});
+
 test("different things stay apart, and each says where it's from", () => {
   assert.deepEqual(list(["1 cup white sugar"], ["1 cup brown sugar"]), ["1 cup brown sugar", "1 cup white sugar"]);
   assert.deepEqual(shoppingList([{ title: "A", ingredients: ["1 egg"] }, { title: "B", ingredients: ["1 egg"] }]), [{ text: "2 eggs", from: ["A", "B"] }]);

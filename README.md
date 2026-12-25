@@ -101,7 +101,7 @@ Opening a recipe on HomeView counts, once in twelve hours. HomeView can't be tol
 - Notes belong to a recipe, not a version, and go to HomeView in its description.
 - "Paste a new version" files the old one in `versions`. "Use this version" swaps the two.
 - Convection (`src/convection.ts`) is one setting for every device. It lowers oven temperatures as pages are shown and never changes what's saved.
-- `src/shopping.ts` adds up ingredients only when their names match.
+- `src/shopping.ts` adds up ingredients only when their names match. Ounces join pounds, and an egg counts as a large one.
 
 ## Recipes you already have
 

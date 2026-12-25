@@ -106,6 +106,10 @@ input[type="checkbox"] { width: 1.5rem; min-height: 1.5rem; flex: none; accent-c
 .week ~ .actions { margin-top: 1.5rem; }
 
 .note { padding: .7rem 1rem; border-left: 4px solid var(--mark); background: var(--panel); border-radius: .3rem; white-space: pre-line; }
+.devices li > a { flex: 1; }
+.devices .row { flex: none; }
+.devices select { width: 5rem; }
+.find { max-width: 44rem; margin: 1rem 0 0; }
 .shopping { list-style: none; padding: 0; max-width: 44rem; }
 .shopping label { display: flex; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .shopping :checked + span { text-decoration: line-through; color: var(--soft); }

@@ -792,10 +792,12 @@ export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items
     {!items.length && <p>Choose what you’re making, and everything you need is added up here.</p>}
     <details open={!items.length}>
       <summary>Choose recipes</summary>
+      <p class="find" hidden><input type="search" data-find placeholder="Search by name" aria-label="Search recipes by name" autocomplete="off" /></p>
       <form method="post" action="/shopping/choose">
         <ul class="found">
           {all.map((r) => <li><label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><span>{r.title}</span></label></li>)}
         </ul>
+        <p class="tip" data-none hidden>No other recipes match.</p>
         <button>Update list</button>
       </form>
     </details>

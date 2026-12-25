@@ -441,6 +441,7 @@ assert.equal((await page$()).match(/<ol class="steps">[^]*?<\/ol>/)[0], before.m
 // Shopping list. Anything already on it is left there.
 await go("/shopping/add", { form: { id: path.slice(3), size: "double", back: `${path}?size=double` } });
 assert.match(await page$(), /On your shopping list/);
+assert.match(await (await go("/shopping")).text(), /data-find/);
 assert.match(await (await go("/shopping")).text(), new RegExp(`${path}\\?size=double`));
 await go("/shopping/remove", { form: { id: path.slice(3) } });
 assert.ok(!(await (await go("/shopping")).text()).includes(`${path}?`));

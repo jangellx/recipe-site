@@ -195,3 +195,23 @@ if (boxes.length) {
     if (boxes.includes(e.target)) localStorage.setItem("have", JSON.stringify(boxes.filter((b) => b.checked).map((b) => b.dataset.item)));
   });
 }
+
+// The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.
+const find = document.querySelector("[data-find]");
+if (find) {
+  const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const rows = [...document.querySelectorAll(".found li")];
+  const filter = () => {
+    const words = plain(find.value).split(/\s+/).filter(Boolean);
+    let matches = 0;
+    for (const row of rows) {
+      const match = words.every((w) => plain(row.textContent).includes(w));
+      if (match) matches++;
+      row.hidden = !match && !row.querySelector("input").checked;
+    }
+    document.querySelector("[data-none]").hidden = matches > 0;
+  };
+  find.parentElement.hidden = false;
+  find.addEventListener("input", filter);
+  addEventListener("pageshow", filter); // Going back can bring the search's words back.
+}
