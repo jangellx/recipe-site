@@ -605,8 +605,9 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
       <button type="button" class="plain" data-copy={bookmark(origin)}>Copy bookmark address</button>
     </p>
     <h3>To Install</h3>
-    <h4>On a Mac</h4>
-    <p>Drag Save Recipe to Safari’s Favorites bar.</p>
+    <div class="indent">
+    <h4>On a Computer</h4>
+    <p>Drag Save Recipe to your browser’s bookmarks or favorites bar.</p>
     <h4>On an iPhone</h4>
     <ol>
       <li>In Settings, open Apps, then Shortcuts, then Advanced, and turn on Allow Running Scripts.</li>
@@ -614,6 +615,7 @@ export const AddPage = ({ origin, address, error }: { origin: string; address?: 
       <li>On a recipe’s page in Safari, tap Share, then View More, then Save Recipe.</li>
     </ol>
     <p>For a whole Blue Apron order, use the bookmark instead. If your Mac shares its bookmarks through iCloud, it’s in Safari on your iPhone too.</p>
+    </div>
     </section>
     </div>
   </Layout>

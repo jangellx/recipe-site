@@ -145,7 +145,9 @@ ins { text-decoration: none; font-weight: 600; }
 .apart h2 { margin-top: 0; font-size: 1.5rem; }
 .apart h3 { margin-top: 2rem; font-size: 1.25rem; }
 .apart h4 { margin: 1.25rem 0 .25rem; font-size: 1.0625rem; }
-.apart h3 + h4 { margin-top: .5rem; }
+.indent { margin-left: 1.25rem; }
+.indent h4:first-child { margin-top: .5rem; }
+.indent ol { padding-left: 1.5rem; }
 .apart h4 + * { margin-top: 0; }
 .centered { justify-content: center; }
 /* Something to drag to the bookmarks, so it doesn't look like the buttons. */
