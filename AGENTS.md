@@ -127,6 +127,8 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - Without the last Nothing step, the iPhone may ask whether the shortcut may output the address.
 - A shortcut's JavaScript appears not to see what a page's own scripts attach to its elements. On the orders page it therefore adds a `<script>` to the page.
 - `completion` must be called exactly once.
+- A question asked while adding the shortcut (`WFWorkflowImportQuestions`) shows Reminders' lists, but the Add Shortcut button then does nothing. That's why the list is chosen by editing Send to Reminders.
+- A shortcut is named after its file, and the shopping page runs Send to Reminders by name. Safari calls a second download "… 2".
 
 After changing it, import it on an iPhone or simulator, look at every step for blanks, and run it on a recipe page and on the orders page.
 

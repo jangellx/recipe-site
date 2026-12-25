@@ -441,7 +441,7 @@ assert.equal((await page$()).match(/<ol class="steps">[^]*?<\/ol>/)[0], before.m
 // Shopping list. Anything already on it is left there.
 await go("/shopping/add", { form: { id: path.slice(3), size: "double", back: `${path}?size=double` } });
 assert.match(await page$(), /On your shopping list/);
-assert.match(await (await go("/shopping")).text(), /data-find[^]*data-filters/);
+assert.match(await (await go("/shopping")).text(), /href="shortcuts:[^]*data-find[^]*data-filters/);
 {
   const notPhoto = new FormData();
   notPhoto.append("pages", new Blob(["not a photo"]), "page.jpg");

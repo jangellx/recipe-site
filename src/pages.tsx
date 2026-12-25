@@ -801,6 +801,10 @@ const ChoiceFilters = ({ all }: { all: Choice[] }) => {
   );
 };
 
+const listText = (items: Item[]) => byAisle(items).flatMap((g) => g.items.map((i) => i.label)).join("\n");
+/** Runs the shortcut that scripts/shortcut.ts makes, by its name. What follows is the list. */
+const REMIND = "shortcuts://run-shortcut?name=Send%20to%20Reminders&input=text&text=";
+
 export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items: Item[]; all: Choice[] }) => (
   <Layout title="Shopping list">
     <h1>Shopping list</h1>
@@ -811,15 +815,28 @@ export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items
             <h2 class="aisle">{aisle}</h2>
             <ul class="shopping">
               {items.map((i) => (
-                <li><label><input type="checkbox" data-item={i.text} /><span>{i.label}{chosen.length > 1 && <small>{i.from.join(", ")}</small>}</span></label></li>
+                <li><label><input type="checkbox" data-item={i.text} data-label={i.label} /><span>{i.label}{chosen.length > 1 && <small>{i.from.join(", ")}</small>}</span></label></li>
               ))}
             </ul>
           </section>
         ))}
         <p class="actions">
-          <button type="button" class="plain" data-copy={byAisle(items).flatMap((g) => g.items.map((i) => i.label)).join("\n")}>Copy list</button>
-          <span class="soft">Check anything you already have. Similar items next to each other may be the same thing.</span>
+          <button type="button" class="plain" data-list data-copy={listText(items)}>Copy list</button>
+          <span class="soft">Check anything you already have, and it’s left out. Similar items next to each other may be the same thing.</span>
         </p>
+        <section class="real-site">
+          <p class="actions"><a class="button plain" data-list href={`${REMIND}${encodeURIComponent(listText(items))}`}>Send to Reminders</a></p>
+          <details class="setup">
+            <summary>Set up Send to Reminders</summary>
+            <p class="tip">It needs a shortcut on your iPhone, iPad or Mac, which you add once.</p>
+            <ol>
+              <li>In Reminders, make a list of the Groceries type, which sorts itself by aisle. Any other list works too.</li>
+              <li><a href="/Send%20to%20Reminders.shortcut">Download the Send to Reminders shortcut</a>, open it from Safari’s downloads or the Files app, and add it.</li>
+              <li>Edit the shortcut. In the step that adds a reminder, tap the name of the list and choose yours.</li>
+              <li>If it’s called “Send to Reminders 2”, take off the 2. The button finds it by name.</li>
+            </ol>
+          </details>
+        </section>
         <h2>Recipes</h2>
         <ul class="devices">
           {chosen.map((r) => (

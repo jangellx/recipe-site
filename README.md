@@ -113,9 +113,12 @@ Opening a recipe on HomeView counts, once in twelve hours. HomeView can't be tol
 
 A recipe is matched by its source address, so adding it again only moves its date and count. If the website's version is different, you can update yours, from there or from the recipe's own page; the old one is kept as an earlier version. Sites that turn servers away, Blue Apron included, update through the bookmark. Pasted text has no address, so it's matched by name, and can be saved as a new version.
 
-## Share menu shortcut
+## iPhone shortcuts
 
-`npm run shortcut` builds and signs `public/save-recipe.shortcut` on a Mac. It has your address in it, so git ignores it. Run it after changing `src/bookmark.ts`, deploy, then add it to the iPhone again.
+`npm run shortcut` builds and signs two shortcuts in `public/`, on a Mac. Git ignores them, as Save Recipe has your address in it. Deploy afterwards.
+
+- **Save Recipe**, for the Share menu, does what the bookmark does. Run the command after changing `src/bookmark.ts`, then add the shortcut to the iPhone again.
+- **Send to Reminders** gets the shopping list from the page as text and adds each line to a list in Reminders. The page has the steps for setting it up. What's checked on the page is left out.
 
 ## The demo
 

@@ -231,8 +231,19 @@ if (boxes.length) {
   const have = new Set(JSON.parse(localStorage.getItem("have") ?? "[]"));
   for (const b of boxes) b.checked = have.has(b.dataset.item);
   document.addEventListener("change", (e) => {
-    if (boxes.includes(e.target)) localStorage.setItem("have", JSON.stringify(boxes.filter((b) => b.checked).map((b) => b.dataset.item)));
+    if (!boxes.includes(e.target)) return;
+    localStorage.setItem("have", JSON.stringify(boxes.filter((b) => b.checked).map((b) => b.dataset.item)));
+    leaveOut();
   });
+  // What you have isn't copied or sent.
+  const leaveOut = () => {
+    const list = boxes.filter((b) => !b.checked).map((b) => b.dataset.label).join("\n");
+    for (const el of document.querySelectorAll("[data-list]")) {
+      if (el.href) el.href = el.href.replace(/&text=.*$/, `&text=${encodeURIComponent(list)}`);
+      else el.dataset.copy = list;
+    }
+  };
+  leaveOut();
 }
 
 // The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.

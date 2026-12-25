@@ -50,7 +50,7 @@ const spoonsToText = (teaspoons: number) => {
 };
 
 const SIZE = `(?:${NUMBER})\\s*-?\\s*(?:oz|ounces?|g|grams?|lbs?|pounds?|ml)\\.?`;
-const START = new RegExp(`^\\s*((?:${NUMBER})(?:\\s*(?:-|–|to)\\s*(?:${NUMBER}))?(?:\\s*\\+\\s*(?:${NUMBER})\\s*(?:${UNIT})\\b)?)\\s*(?:each\\s+)?((?:${SIZE}\\s+)?(?:cans?|jars?|bags?|packages?|packs?|boxes|box|bottles?)\\b|(?:${UNIT})\\b\\.?(?:\\s*\\+\\s*(?:${NUMBER})\\s*(?:${UNIT})\\b)?)?\\s+(?:of\\s+)?(\\p{L}.*)$`, "iu");
+const START = new RegExp(`^\\s*((?:${NUMBER})(?:\\s*(?:-|–|to)\\s*(?:${NUMBER}))?(?:\\s*\\+\\s*(?:${NUMBER})\\s*(?:${UNIT})\\b)?)\\s*(?:each\\s+)?((?:${SIZE}\\s+)?(?:cans?|jars?|bags?|packages?|packs?|boxes|box|bottles?)\\b|(?:(?:small|medium|large)\\s+)?(?:cloves?|ribs?|stalks?|heads?|sprigs?|slices?|sticks?)(?=\\s+(?:of\\s+)?\\p{L})|(?:${UNIT})\\b\\.?(?:\\s*\\+\\s*(?:${NUMBER})\\s*(?:${UNIT})\\b)?)?\\s+(?:of\\s+)?(\\p{L}.*)$`, "iu");
 
 /** "1 lb apples, sliced" becomes "Apples, 1 lb". A line that doesn't start with a clear amount is left as it is. */
 export function nameFirst(line: string): string {

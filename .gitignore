@@ -7,5 +7,5 @@ demo/dist
 # Yours alone
 site.json
 wrangler.site.jsonc
-public/save-recipe.shortcut
+public/*.shortcut
 *.zip
