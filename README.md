@@ -6,7 +6,9 @@ HomeView's Safari builds its step-by-step view from the schema.org Recipe JSON-L
 
 ## Try it
 
-You need [Node.js](https://nodejs.org) 24 or later. For a look around, `npm install`, then `npm run demo`: the whole site with sample recipes, running in your browser. To work on the real one:
+**[Open the demo](https://jangellx.github.io/recipe-site/)**: the whole site with sample recipes, running in your browser. What you change stays there.
+
+To work on the real one, you need [Node.js](https://nodejs.org) 24 or later:
 
 1. `npm install`
 2. Make a file called `.dev.vars` containing `DEV_LOGIN=1`
