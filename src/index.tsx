@@ -13,12 +13,14 @@ import { SIZES, scaleRecipe } from "./scale";
 import { justCooked, markCooked, markDelivery, unmark } from "./cooked";
 import { findMissing, saveMissing, withoutExtras, withPhotos } from "./photos";
 import { readPhotos } from "./read-photo";
+import { changesFor, withChanges, type SavedChange } from "./changes";
+import { readSettings, saveSetting, saveSettings, settingsQuery } from "./settings";
 import { shoppingList } from "./shopping";
 import { fromBase64, ownPhotosFirst, saveUploads, tidyUploads, withUploads } from "./uploads";
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
 import { chooseVariant, withVariants, type Offered } from "./variants";
 import { localDate } from "./weeks";
-import { AddPage, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, ShoppingPage, SORTS, type Mail, type PhotoRead, type Same, type Saved, type Session } from "./pages";
+import { AddPage, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, SettingsPage, ShoppingPage, SORTS, type Mail, type PhotoRead, type Same, type Saved, type Session } from "./pages";
 
 type Env = {
   DB: D1Database;
@@ -169,21 +171,23 @@ async function showRecipe(c: Context<App>, cook: boolean) {
       "UPDATE recipes SET use_count = use_count + (last_used_at IS NULL OR last_used_at < ?1 - 21600), last_used_at = ?1 WHERE id = ?2",
     ).bind(now(), recipe.id).run();
   }
-  const [dates, list, old, setting, swaps, cooked] = await c.env.DB.batch<any>([
+  const [dates, list, old, setting, swaps, cooked, own] = await c.env.DB.batch<any>([
     c.env.DB.prepare("SELECT date FROM deliveries WHERE recipe_id = ? ORDER BY date").bind(recipe.id),
     c.env.DB.prepare("SELECT 1 FROM shopping WHERE recipe_id = ?").bind(recipe.id),
     c.env.DB.prepare("SELECT CAST(id AS TEXT) AS id, replaced_at FROM versions WHERE recipe_id = ? ORDER BY versions.id").bind(recipe.id),
-    c.env.DB.prepare("SELECT value FROM settings WHERE key = 'convection'"),
+    settingsQuery(c.env.DB),
     c.env.DB.prepare("SELECT * FROM swaps WHERE recipe_id = ? ORDER BY id").bind(recipe.id),
     c.env.DB.prepare("SELECT COUNT(*) AS times, MAX(cooked_at) AS last FROM cooked WHERE recipe_id = ?").bind(recipe.id),
+    c.env.DB.prepare("SELECT * FROM changes WHERE recipe_id = ? AND list = 0 ORDER BY line").bind(recipe.id),
   ]);
   const days = dates.results.map((d: { date: string }) => d.date);
   const version = old.results.some((v: { id: string }) => v.id === c.req.query("version")) ? c.req.query("version")! : "";
   const shown = version ? { ...recipe, nutrition: {}, ...(await getVersion(c, recipe.id, version)), variants: [] } : chooseVariant(recipe, c.req.query("variant") ?? "");
   const active = activeSwaps(swaps.results as Swap[], days, localDate(now(), timeZone(c)));
-  const convection = setting.results[0]?.value === "1";
-  if (cook) return c.html(<CookPage recipe={shown} swaps={active} convection={convection} size={size} units={units} back={`/r/${recipe.id}${new URL(c.req.url).search}`} cooked={justCooked(cooked.results[0].last, now())} />);
-  return c.html(<RecipePage recipe={shown} usual={recipe.variant} swaps={active} versions={[...old.results, { id: "", replaced_at: null }]} version={version} convection={convection}
+  const changes = version ? [] : changesFor(own.results, shown.variant);
+  const settings = readSettings(setting.results);
+  if (cook) return c.html(<CookPage recipe={shown} changes={changes} swaps={active} convection={settings.convection} size={size} units={units} back={`/r/${recipe.id}${new URL(c.req.url).search}`} cooked={justCooked(cooked.results[0].last, now())} />);
+  return c.html(<RecipePage recipe={shown} usual={recipe.variant} changes={changes} swaps={active} versions={[...old.results, { id: "", replaced_at: null }]} version={version} settings={settings}
     size={size} units={units} origin={new URL(c.req.url).origin} cooked={{ ...cooked.results[0], just: justCooked(cooked.results[0].last, now()) }} onList={list.results.length > 0} deliveries={days} from={from} zone={timeZone(c)} />);
 }
 
@@ -339,6 +343,16 @@ app.post("/r/:id/favorite", async (c) => {
   await c.env.DB.prepare("UPDATE recipes SET favorite = ? WHERE id = ?").bind(on, c.req.param("id")).run();
   return c.redirect(safeNext(c.req.header("Referer"), new URL(c.req.url).origin), 303);
 });
+/** Only the photo, from tapping the drawing that stands in for one. */
+app.post("/r/:id/photo", async (c) => {
+  const recipe = await getRecipe(c);
+  if (!recipe) return c.notFound();
+  const read = await withUploads(recipe, await c.req.formData(), recipe);
+  if (typeof read === "string") return c.html(<MessagePage title="Not saved" text={read} />, 400);
+  if (!read.uploads.length) return c.redirect(`/r/${recipe.id}`, 303);
+  await c.env.DB.batch([...saveUploads(c.env.DB, read.uploads, now()), c.env.DB.prepare("UPDATE recipes SET image = ? WHERE id = ?").bind(read.recipe.image, recipe.id), tidyUploads(c.env.DB)]);
+  return c.redirect(`/r/${recipe.id}?from=photo`, 303);
+});
 /** Back to the recipe at the size it was showing, with a message. */
 function backTo(c: Context<App>, form: FormData, id: string, from: string) {
   const url = new URL(safeNext(String(form.get("back") ?? ""), new URL(c.req.url).origin), c.req.url);
@@ -361,10 +375,16 @@ app.post("/r/:id/cooked", async (c) => {
   return backTo(c, form, id, undo ? "uncooked" : "cooked");
 });
 
+app.get("/settings", async (c) => c.html(<SettingsPage settings={readSettings((await settingsQuery(c.env.DB).all<{ key: string; value: string }>()).results)} saved={c.req.query("from") === "saved"} />));
+app.post("/settings", async (c) => {
+  await c.env.DB.batch(saveSettings(c.env.DB, await c.req.formData()));
+  return c.redirect("/settings?from=saved", 303);
+});
+
 // Remembered for every recipe and device, HomeView included.
 app.post("/convection", async (c) => {
   const form = await c.req.formData();
-  await c.env.DB.prepare("INSERT INTO settings (key, value) VALUES ('convection', ?) ON CONFLICT DO UPDATE SET value = excluded.value").bind(form.get("on") === "1" ? "1" : "0").run();
+  await saveSetting(c.env.DB, "convection", form.get("on") === "1").run();
   return backTo(c, form, String(form.get("id")), "oven");
 });
 
@@ -379,6 +399,39 @@ app.post("/r/:id/notes", async (c) => {
 app.post("/r/:id/delete", async (c) => {
   await c.env.DB.batch([c.env.DB.prepare("DELETE FROM recipes WHERE id = ?").bind(c.req.param("id")), tidyUploads(c.env.DB)]);
   return c.redirect("/", 303);
+});
+
+/** Changes one ingredient: beside what the recipe says, only on the shopping list, or in the recipe itself. */
+app.post("/r/:id/change", async (c) => {
+  const recipe = await getRecipe(c);
+  if (!recipe) return c.notFound();
+  const form = await c.req.formData();
+  const text = (name: string) => String(form.get(name) ?? "").replace(/[\u0000-\u001f\s]+/g, " ").trim().slice(0, 1000);
+  const [was, next, variant, how] = [String(form.get("was") ?? ""), text("now"), text("variant"), text("how")];
+  const list = form.has("list") ? 1 : 0;
+  const { ingredients } = chooseVariant(recipe, variant);
+  const at = Number(form.get("line"));
+  // The recipe may have been edited since the page was opened.
+  const line = ingredients[at] === was ? at : ingredients.indexOf(was);
+  const done = (from: string) => (list ? c.redirect("/shopping", 303) : backTo(c, form, recipe.id, from));
+  if (line < 0) return c.html(<MessagePage title="Not changed" text="That ingredient isn’t in the recipe anymore. Go back and reload the page." />, 409);
+  const db = c.env.DB;
+  if (how === "undo" || (next === was && !list)) {
+    await db.prepare("DELETE FROM changes WHERE recipe_id = ? AND variant = ? AND original = ? AND line = ? AND list = ?").bind(recipe.id, variant, was, at, list).run();
+    return done("change-undone");
+  }
+  if (!next) return c.html(<MessagePage title="Not changed" text="Write the ingredient to use instead." />, 400);
+  const change = { line, original: was, replacement: next };
+  if (how === "save" && variant === recipe.variant) {
+    const clear = db.prepare("DELETE FROM changes WHERE recipe_id = ? AND variant = ? AND original = ? AND line = ?").bind(recipe.id, variant, was, at);
+    await db.batch(next === was ? [clear] : [keepVersion(c, recipe.id), overwrite(c, recipe.id, withChanges(recipe, [change]).recipe), clear]);
+    return done("change-saved");
+  }
+  await db.prepare(
+    `INSERT INTO changes (recipe_id, variant, line, original, replacement, list, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT DO UPDATE SET original = excluded.original, replacement = excluded.replacement`,
+  ).bind(recipe.id, variant, line, was, next, list, now()).run();
+  return done("changed");
 });
 
 app.post("/r/:id/unswap", async (c) => {
@@ -438,18 +491,27 @@ app.post("/mail/seen", async (c) => {
 
 // ---------- Shopping list ----------
 
+/** Changes made only for the list go when their recipe leaves it. */
+const dropListChanges = (db: D1Database) => db.prepare("DELETE FROM changes WHERE list = 1 AND recipe_id NOT IN (SELECT recipe_id FROM shopping)");
+
 app.get("/shopping", async (c) => {
-  const [chosen, all, swaps, dates] = await c.env.DB.batch<any>([
+  const [chosen, all, swaps, dates, own] = await c.env.DB.batch<any>([
     c.env.DB.prepare("SELECT recipes.*, size, shopping.variant AS chosen FROM shopping JOIN recipes ON id = recipe_id ORDER BY title COLLATE NOCASE"),
     c.env.DB.prepare(`SELECT id, title, type, favorite, ${FROM_BLUE_APRON} AS blueApron, COALESCE(total_minutes, prep_minutes + cook_minutes) BETWEEN 1 AND 30 AS quick FROM recipes ORDER BY title COLLATE NOCASE`),
     c.env.DB.prepare("SELECT * FROM swaps WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY id"),
     c.env.DB.prepare("SELECT * FROM deliveries WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY date"),
+    c.env.DB.prepare("SELECT * FROM changes WHERE recipe_id IN (SELECT recipe_id FROM shopping) ORDER BY line"),
   ]);
   const today = localDate(now(), timeZone(c));
   const recipes = chosen.results.map((r: Row & { size: string; chosen: string }) => {
     const of = <T,>(list: any[]) => list.filter((x) => x.recipe_id === r.id) as T[];
-    const recipe = applySwaps(scaleRecipe(chooseVariant(fromRow(r), r.chosen), r.size), activeSwaps(of<Swap>(swaps.results), of<{ date: string }>(dates.results).map((d) => d.date), today));
-    return { ...recipe, ingredients: recipe.ingredients.map(onlyNew), size: r.size, chosen: r.chosen };
+    const saved = chooseVariant(fromRow(r), r.chosen);
+    const changes = changesFor(of<SavedChange>(own.results), saved.variant, true);
+    const made = withChanges(saved, changes);
+    const before = scaleRecipe(saved, r.size).ingredients;
+    const lines = made.lines.map((l) => ({ ...l, id: r.id, variant: saved.variant, own: saved.variant === r.variant, changed: changes.some((ch) => ch.list && ch.original === l.was && ch.replacement === l.now), sized: r.size !== "" }));
+    const recipe = applySwaps(scaleRecipe(made.recipe, r.size), activeSwaps(of<Swap>(swaps.results), of<{ date: string }>(dates.results).map((d) => d.date), today));
+    return { ...recipe, ingredients: recipe.ingredients.map(onlyNew), lines, instead: lines.map((l, n) => (l.now === l.was ? "" : before[n])), size: r.size, chosen: r.chosen };
   });
   return c.html(<ShoppingPage chosen={recipes} items={shoppingList(recipes)} all={all.results} />);
 });
@@ -461,7 +523,7 @@ app.post("/shopping/add", async (c) => {
   return form.has("back") ? backTo(c, form, id, "listed") : c.redirect("/shopping", 303);
 });
 app.post("/shopping/remove", async (c) => {
-  await c.env.DB.prepare("DELETE FROM shopping WHERE recipe_id = ?").bind(String((await c.req.formData()).get("id"))).run();
+  await c.env.DB.batch([c.env.DB.prepare("DELETE FROM shopping WHERE recipe_id = ?").bind(String((await c.req.formData()).get("id"))), dropListChanges(c.env.DB)]);
   return c.redirect("/shopping", 303);
 });
 app.post("/shopping/choose", async (c) => {
@@ -469,6 +531,7 @@ app.post("/shopping/choose", async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare("DELETE FROM shopping WHERE recipe_id NOT IN (SELECT value FROM json_each(?))").bind(picks),
     c.env.DB.prepare("INSERT OR IGNORE INTO shopping (recipe_id) SELECT id FROM recipes WHERE id IN (SELECT value FROM json_each(?))").bind(picks),
+    dropListChanges(c.env.DB),
   ]);
   return c.redirect("/shopping", 303);
 });
@@ -596,15 +659,16 @@ app.post("/devices/sign-out", async (c) => {
 });
 
 app.get("/backup", async (c) => {
-  const [recipes, deliveries, versions, swaps, cooked] = await c.env.DB.batch<any>([
+  const [recipes, deliveries, versions, swaps, cooked, changes] = await c.env.DB.batch<any>([
     c.env.DB.prepare("SELECT * FROM recipes ORDER BY created_at"),
     c.env.DB.prepare("SELECT * FROM deliveries ORDER BY date"),
     c.env.DB.prepare("SELECT * FROM versions ORDER BY id"),
     c.env.DB.prepare("SELECT * FROM swaps ORDER BY id"),
+    c.env.DB.prepare("SELECT * FROM changes ORDER BY recipe_id, line"),
     c.env.DB.prepare("SELECT * FROM cooked ORDER BY id"),
   ]);
   c.header("Content-Disposition", `attachment; filename="recipes-${localDate(now(), timeZone(c))}.json"`);
-  return c.body(JSON.stringify({ recipes: recipes.results.map(fromRow), deliveries: deliveries.results, swaps: swaps.results, cooked: cooked.results, versions: versions.results.map((v: { data: string }) => ({ ...v, data: JSON.parse(v.data) })) }, null, 2), 200, { "Content-Type": "application/json" });
+  return c.body(JSON.stringify({ recipes: recipes.results.map(fromRow), deliveries: deliveries.results, swaps: swaps.results, changes: changes.results, cooked: cooked.results, versions: versions.results.map((v: { data: string }) => ({ ...v, data: JSON.parse(v.data) })) }, null, 2), 200, { "Content-Type": "application/json" });
 });
 
 app.notFound((c) => c.html(<MessagePage title="Not found" text="There’s nothing at this address." />, 404));

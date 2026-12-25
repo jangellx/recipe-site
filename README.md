@@ -63,6 +63,14 @@ Blue Apron emails you when it replaces an ingredient. `src/swaps.ts` reads those
 
 An email can be pasted on the Add page, or forwarded: the Worker's `email` handler takes mail sent to the address in the `mail_address` setting and rejects the rest. That needs a Cloudflare Email Routing rule for a subdomain. The main page says what each one did until you dismiss it, and the latest 20 can be read on the Devices page.
 
+## Your own changes
+
+The pencil beside an ingredient changes what it is or how much, without opening the edit form. `src/changes.ts` works these out as a page is shown, and the steps get the new name.
+
+- On a recipe, **Change** shows the new ingredient beside the old one. On the shopping list, it's only for that list, and goes when the recipe leaves it.
+- **Save to recipe** replaces the ingredient, and keeps the recipe as it was as an earlier version. It isn't offered for a variant that's not the recipe's own.
+- The nutrition figures stay the original's, and the page says so.
+
 ## Sizes
 
 A recipe page has ¼×, ½×, 1× and 2× (`?size=quarter`, `?size=half`, `?size=double`), worked out by `src/scale.ts` each time and never saved. Ingredient amounts, the amounts in the steps and servings change, on the page and in what HomeView reads.
@@ -76,6 +84,8 @@ Tap a dotted amount, in the ingredients or the steps, to switch it between volum
 "Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. The page also has each ingredient in bold, and salt and pepper even when they aren't listed; HomeView gets plain text, as its recipe data has no way to say bold. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.
 
 ## Your own photos
+
+A recipe with no photo shows a drawing for its kind of meal (`src/meal-picture.tsx`). Tap it to add one.
 
 The edit form takes a photo for a recipe, and for each step once it's saved. The browser makes them small first, which also drops where they were taken. They're kept in the `uploads` table and shown only to you, at `/photo/<id>`. `src/uploads.ts` deletes one when no recipe or earlier version shows it, and updating a recipe from its website leaves yours in place. HomeView gets their addresses, but may not show them, since they need a session.
 
@@ -120,6 +130,10 @@ A recipe is matched by its source address, so adding it again only moves its dat
 - **Save Recipe**, for the Share menu, does what the bookmark does. Run the command after changing `src/bookmark.ts`, then add the shortcut to the iPhone again.
 - **Send to Reminders** gets the shopping list from the page as text and adds each line to a list in Reminders. The page has the steps for setting it up. What's checked on the page is left out.
 
+## Settings
+
+Settings turns parts of the site on or off for every device: the Lose It! button, the tip about HomeView, and the convection oven. They're listed in `src/settings.ts`, and the page is made from that list.
+
 ## The demo
 
 `npm run demo` builds the site as plain files in `demo/dist` and shows it. There's no server: a service worker (`demo/worker.ts`) runs the same code as the Worker, over SQLite in WebAssembly, and keeps the database in that browser. `demo/samples.ts` has the recipes and drawings, made up for it. Browsers don't let one site read another, so importing by address doesn't work there; pasting does. Things that need the real site are in `real-site` sections, which the demo shows grayed out and turned off.
@@ -128,7 +142,7 @@ A recipe is matched by its source address, so adding it again only moves its dat
 
 ## Backup
 
-Devices, Download all recipes. The file has every recipe, delivery and version, in the same shape as the database tables. Photos you added yourself aren't in it.
+Settings, then the link to devices and backup, then Download all recipes. The file has every recipe, delivery and version, in the same shape as the database tables. Photos you added yourself aren't in it.
 
 ## License
 

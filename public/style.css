@@ -59,11 +59,22 @@ input, select, textarea { width: 100%; padding: .5rem .8rem; border: 1px solid v
 .tip { color: var(--soft); font-size: .9375rem; }
 .ingredients { list-style: none; padding: 0; margin: 0; }
 .ingredients li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.ingredients li, .shopping li { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: .5rem; }
+.ingredients li > span, .shopping li > label { flex: 1 1 0; }
+.change { margin: 0; }
+li:has(> .change[open]) > :first-child { margin-right: 3.25rem; }
+.change summary { display: grid; place-items: center; width: 2.75rem; height: 2.25rem; margin-left: auto; list-style: none; color: var(--soft); }
+.change summary::-webkit-details-marker { display: none; }
+.change svg { width: 1.15rem; height: 1.15rem; }
+.change[open] { flex: 1 0 100%; padding-bottom: .5rem; }
+.change[open] summary { position: absolute; top: .3rem; right: 0; color: var(--accent); }
+.change input { width: 100%; }
+.change form + form { margin-top: 1rem; }
 .steps { padding-left: 1.6rem; margin: 0; max-width: 40rem; }
 .steps li { margin-bottom: 1.1rem; padding-left: .4rem; }
 .steps li::marker { font-weight: 700; color: var(--accent); }
 @media (min-width: 46rem) {
-  .intro:has(img), .method { grid-template-columns: 1fr 1fr; align-items: start; }
+  .intro, .method { grid-template-columns: 1fr 1fr; align-items: start; }
   .method { display: grid; grid-template-columns: 1fr 1.8fr; gap: 0 3rem; }
 }
 
@@ -80,7 +91,7 @@ input[type="checkbox"] { width: 1.5rem; min-height: 1.5rem; flex: none; accent-c
   .search input { flex-basis: 8rem; }
   .search:has(select) button { display: none; } /* Return searches, and changing the order applies by itself. */
 }
-@media (max-height: 30rem) { .intro img { max-height: 9rem; } }
+@media (max-height: 30rem) { .intro img, .intro .meal { max-height: 9rem; } }
 .description { white-space: pre-line; }
 
 .cards li { position: relative; }
@@ -114,7 +125,8 @@ input[type="checkbox"] { width: 1.5rem; min-height: 1.5rem; flex: none; accent-c
 .check-photo img { display: block; width: 100%; max-width: 44rem; margin: 0 0 1rem; border-radius: .7rem; }
 .find { max-width: 44rem; margin: 1rem 0 0; }
 .shopping { list-style: none; padding: 0; max-width: 44rem; }
-.shopping label { display: flex; align-items: center; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.shopping label { display: flex; align-items: center; gap: 1rem; padding: .6rem 0; cursor: pointer; }
+.shopping li { border-bottom: 1px solid var(--line); }
 .shopping :checked + span { text-decoration: line-through; color: var(--soft); }
 details { margin-top: 2rem; }
 summary { font-size: 1.3rem; font-weight: 700; cursor: pointer; }
@@ -147,7 +159,22 @@ ins { text-decoration: none; font-weight: 600; }
 .cooked summary { font-size: 1.0625rem; color: var(--soft); margin-bottom: .6rem; }
 .paste { gap: .5rem; }
 .paste .actions { margin: 0; }
-.start { text-align: center; }
+.start { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem 1rem; margin-top: 2rem; }
+.cook-tip { max-width: 44rem; margin: .75rem auto 2rem; text-align: center; text-wrap: balance; }
+.start + .method { margin-top: 2rem; }
+.cooked-last { margin-top: .6rem; color: var(--soft); }
+.from { margin: .25rem 0 1rem; }
+.to-list { margin: 1rem 0 2rem; }
+.meal { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 22rem; border-radius: 1.1rem; background: var(--panel); color: var(--accent); }
+.no-photo .meal { border-radius: inherit; }
+.add-photo label { position: relative; display: block; cursor: pointer; }
+.add-photo span { position: absolute; bottom: 1rem; left: 50%; translate: -50%; padding: .4rem 1rem; border-radius: 2rem; background: var(--accent); color: var(--on-accent); font-weight: 600; white-space: nowrap; }
+.add-photo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.add-photo img:not([hidden]) + .meal { display: none; }
+.add-photo:focus-within label { outline: 3px solid var(--mark); outline-offset: 3px; border-radius: 1.1rem; }
+.settings { max-width: 44rem; }
+.settings label { display: flex; align-items: center; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.settings small { display: block; color: var(--soft); }
 .apart { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
 .apart h2 { margin-top: 0; font-size: 1.5rem; }
 .apart h3 { margin-top: 2rem; font-size: 1.25rem; }
@@ -189,3 +216,9 @@ ins { text-decoration: none; font-weight: 600; }
 .nutrition { max-width: 24rem; margin: .5rem 0 0; }
 .nutrition div { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .nutrition dd { margin: 0; }
+.photo.add-photo { display: block; }
+.photo.add-photo img { width: 100%; border-radius: 1.1rem; }
+.photo.add-photo input[type="file"] { position: absolute; inset: 0; height: 100%; margin: 0; }
+.photo.add-photo button { margin-top: .6rem; }
+.change label, .shopping .change label { display: block; padding: 0; margin-top: .5rem; cursor: auto; }
+.change label small { display: block; margin-bottom: .25rem; color: var(--soft); }

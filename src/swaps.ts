@@ -1,6 +1,7 @@
 // Ingredients Blue Apron replaces after you've ordered. It says so by email:
 //   "We'll be sending you greek yogurt in place of the sour cream for your Chipotle Veggie Tostadas recipe."
 import type { Recipe } from "./recipe.ts";
+import { nameOf } from "./shopping.ts";
 
 export type Swap = { id: number; original: string; replacement: string; note: string; date: string };
 export type Change = Pick<Swap, "original" | "replacement" | "note">;
@@ -59,11 +60,11 @@ export const activeSwaps = (swaps: Swap[], dates: string[], today: string) =>
 const [OPEN, MIDDLE, CLOSE] = ["\u0001", "\u0002", "\u0003"];
 const MARKED = /\u0001([^\u0002]*)\u0002([^\u0003]*)\u0003/g;
 // src/amounts.ts has marked the ingredients by now, and a name can start or end inside this one.
-const mark = (original: string, replacement: string) => OPEN + original.replace(/[\u0006\u0007]/g, "") + MIDDLE + replacement + CLOSE;
+export const mark = (original: string, replacement: string) => OPEN + original.replace(/[\u0006\u0007]/g, "") + MIDDLE + replacement + CLOSE;
 
 const capitals = (s: string) => s.replace(/(^|\s)(\p{L})/gu, (_, gap, c) => gap + c.toUpperCase());
-const named = (s: string) => new RegExp(`(?<![\\p{L}])${s.replace(/s$/i, "").split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s\u0006\u0007]+")}(?:e?s)?(?![\\p{L}])`, "giu");
-const like = (found: string, replacement: string) => (/^\p{Lu}/u.test(found) ? (/\s\p{Lu}/u.test(found) || !/\s/.test(found) ? capitals(replacement) : replacement[0].toUpperCase() + replacement.slice(1)) : replacement);
+export const named = (s: string) => new RegExp(`(?<![\\p{L}])${s.replace(/s$/i, "").split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s\u0006\u0007]+")}(?:e?s)?(?![\\p{L}])`, "giu");
+export const like = (found: string, replacement: string) => (/^\p{Lu}/u.test(found) ? (/\s\p{Lu}/u.test(found) || !/\s/.test(found) ? capitals(replacement) : replacement[0].toUpperCase() + replacement.slice(1)) : replacement);
 
 /** Marks what's replaced in the ingredients and steps. Do this last: the marks would confuse scaling. */
 export function applySwaps<T extends Recipe>(r: T, swaps: Change[]): T {
@@ -86,7 +87,7 @@ export function applySwaps<T extends Recipe>(r: T, swaps: Change[]): T {
 
 /** For HomeView, which can't cross things out: ingredients say what was replaced, and steps use the new name. */
 export const spokenIngredient = (line: string) =>
-  line.replace(MARKED, (_, original, now) => (now.includes("(in place of") ? now : `${now} (in place of ${original.replace(/^[\d\s¼½¾⅓⅔⅛/.]+(?:cups?|tbsp|tsp|oz|each|clove|bunch)?\s+/i, "")})`));
+  line.replace(MARKED, (_, original, now) => (now.includes("(in place of") || sameText(nameOf(original)) === sameText(nameOf(now)) ? now : `${now} (in place of ${original.replace(/^[\d\s¼½¾⅓⅔⅛/.]+(?:cups?|tbsp|tsp|oz|each|clove|bunch)?\s+/i, "")})`));
 export const onlyNew = (text: string) => text.replace(MARKED, "$2");
 /** The text in pieces, for crossing out. */
 export function pieces(text: string): (string | { original: string; now: string })[] {

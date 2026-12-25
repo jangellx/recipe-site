@@ -19,6 +19,8 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/shopping.ts`, `src/aisles.ts` | The shopping list |
 | `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
 | `src/convert.ts` | The weight or volume an amount changes to when it's tapped |
+| `src/changes.ts` | Your own ingredient changes, on a recipe or the shopping list |
+| `src/settings.ts` | What the Settings page turns on and off |
 | `src/uploads.ts` | Photos you add yourself |
 | `src/read-photo.ts` | Reads a recipe from a photo, with Workers AI |
 | `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
@@ -73,6 +75,8 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - A wrong amount is worse than none. When a step is unclear, `withAmounts` should leave it alone; add the case to `test/amounts.test.ts`.
 - After changing it, read what it does to every saved recipe and variant, at each size. Real wording varies more than the tests do.
 - Do it before `applySwaps`, which is always last.
+- `withChanges` goes first, before the size, since a change is written for the recipe's original size. It finds its line by the original text, so editing the recipe drops a change that no longer fits.
+- A changed name goes into the steps only where it clearly means that ingredient: not "cream the butter", nor "olive oil" for olives. Add lookalikes to `test/changes.test.ts`.
 
 ## Weight and volume
 

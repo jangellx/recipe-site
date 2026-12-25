@@ -110,18 +110,20 @@ document.addEventListener("change", async (e) => {
 document.addEventListener("submit", (e) => {
   const button = e.target.querySelector("[data-busy]");
   if (!button || e.defaultPrevented) return;
-  button.dataset.label = button.textContent;
+  button.dataset.idle = button.textContent;
   button.textContent = button.dataset.busy;
 });
 addEventListener("pageshow", () => {
-  for (const b of document.querySelectorAll("[data-label]")) b.textContent = b.dataset.label;
+  for (const b of document.querySelectorAll("[data-idle]")) b.textContent = b.dataset.idle;
 });
 
+for (const input of document.querySelectorAll("[data-send]")) input.form.querySelector("button").hidden = true;
 let shrinking = 0;
 document.addEventListener("change", async (e) => {
   const input = e.target;
   if (!("photo" in input.dataset) || !input.files[0]) return;
   const buttons = input.form.querySelectorAll("button");
+  let sending = false;
   shrinking++;
   for (const b of buttons) b.disabled = true;
   try {
@@ -134,11 +136,13 @@ document.addEventListener("change", async (e) => {
     img.hidden = false;
     const remove = input.closest(".photo").querySelector("[type=checkbox]");
     if (remove) remove.checked = false;
+    sending = "send" in input.dataset;
   } catch {
     input.value = "";
     alert("This browser can’t read that photo. Try a JPEG or PNG.");
   } finally {
     if (!--shrinking) for (const b of buttons) b.disabled = false;
+    if (sending) input.form.requestSubmit();
   }
 });
 

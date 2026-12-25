@@ -35,7 +35,7 @@ test("weights, counts and names with commas add up properly", () => {
 
 test("different things stay apart, and each says where it's from", () => {
   assert.deepEqual(list(["1 cup white sugar"], ["1 cup brown sugar"]), ["1 cup brown sugar", "1 cup white sugar"]);
-  assert.deepEqual(shoppingList([{ title: "A", ingredients: ["1 egg"] }, { title: "B", ingredients: ["1 egg"] }]), [{ text: "2 eggs", label: "Eggs, 2", from: ["A", "B"] }]);
+  assert.deepEqual(shoppingList([{ title: "A", ingredients: ["1 egg"] }, { title: "B", ingredients: ["1 egg"] }]), [{ text: "2 eggs", label: "Eggs, 2", from: ["A", "B"], instead: [], lines: [] }]);
 });
 
 test("the item comes before its amount", () => {

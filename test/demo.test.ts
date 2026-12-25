@@ -25,7 +25,7 @@ const go = async (path: string, form?: Record<string, string>, origin = new URL(
 const page = async (path: string) => (await go(path)).text();
 
 test("every page's own addresses stay in the demo's folder", async () => {
-  for (const path of ["", "add", "new", "devices", "shopping", "?q=lemon", "r/sample1", "r/sample1/cook", "r/sample1/edit"]) {
+  for (const path of ["", "add", "new", "settings", "devices", "shopping", "?q=lemon", "r/sample1", "r/sample1/cook", "r/sample1/edit"]) {
     const res = await go(path);
     assert.equal(res.status, 200, path);
     const html = await res.text();
@@ -80,6 +80,21 @@ test("a demo saved by an older version gets the newer tables", async () => {
   const opened = await openSite(sqlite3, migrations, bytes);
   assert.deepEqual({ ...(await opened.d1.prepare("SELECT title, nutrition FROM recipes").first()) }, { title: "Old one", nutrition: "{}" });
   opened.close();
+});
+
+test("an ingredient can be changed, on the list alone and in the recipe", async () => {
+  const html = await page("r/sample2");
+  const was = html.match(/name="was" value="([^"]*)"/)![1];
+  const change = { line: "0", was, variant: "", now: "3 zebras" };
+  await go("shopping/add", { id: "sample2" });
+  assert.equal((await go("r/sample2/change", { ...change, list: "1", how: "mark" })).status, 303);
+  assert.match(await page("shopping"), /Zebras, 3/);
+  assert.doesNotMatch(await page("r/sample2"), /zebras/);
+  await go("shopping/remove", { id: "sample2" });
+  await go("r/sample2/change", { ...change, how: "mark" });
+  assert.match(await page("r/sample2"), /<del>/);
+  await go("r/sample2/change", { ...change, how: "undo" });
+  assert.doesNotMatch(await page("r/sample2"), /zebras/);
 });
 
 test("what only a real site can do is shown, but turned off", async () => {

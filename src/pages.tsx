@@ -9,10 +9,13 @@ import { scaleRecipe, SIZES } from "./scale";
 import { given, markIngredient, withoutOthers } from "./convert";
 import { chooseUnits, UNITS, unitsMatter } from "./units";
 import type { Gone, VariantChange } from "./deliveries";
-import { applySwaps, onlyNew, pieces, spokenIngredient, type Swap } from "./swaps";
+import { withChanges, type LineChange } from "./changes.ts";
+import { applySwaps, mark, onlyNew, pieces, spokenIngredient, type Swap } from "./swaps";
 import type { Offered } from "./variants";
-import type { Item } from "./shopping";
+import type { Item, ListLine } from "./shopping";
 import { byAisle } from "./aisles";
+import { MealPicture } from "./meal-picture";
+import { SETTINGS, type Settings } from "./settings.ts";
 import { toConvection, usesOven } from "./convection";
 import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
@@ -55,7 +58,7 @@ function Layout({ title, head, cooking, children }: { title: string; head?: Chil
           {!cooking && <header>
             <a class="brand" href="/">Recipes</a>
             <nav>
-              <a href="/shopping">Shopping</a><a href="/devices">Devices</a>
+              <a href="/shopping">Shopping</a><a href="/settings">Settings</a>
               <a class="button" href="/add">Add recipe</a>
             </nav>
           </header>}
@@ -109,7 +112,7 @@ const Cards = ({ recipes, zone, row }: { recipes: Card[]; zone: string; row?: bo
     {recipes.map((r) => (
       <li>
         <a href={`/r/${r.id}`}>
-          {r.image ? <img src={r.image} alt="" loading="lazy" /> : <span class="no-photo" aria-hidden="true">{r.title[0]}</span>}
+          {r.image ? <img src={r.image} alt="" loading="lazy" /> : <span class="no-photo"><MealPicture type={r.type} /></span>}
           <strong>{r.title}</strong>
           <small>{[r.type, r.total_minutes && duration(r.total_minutes), r.calories && `${r.calories} cal`].filter(Boolean).join(", ")}</small>
           <small><Added recipe={r} zone={zone} /></small>
@@ -229,6 +232,10 @@ export function LibraryPage(p: {
 }
 
 const NOTICES: Record<string, string> = {
+  photo: "Photo added.",
+  changed: "Changed. The recipe itself is as it was.",
+  "change-saved": "Saved to the recipe. The old one is kept as an earlier version.",
+  "change-undone": "Back to what the recipe says.",
   added: "Recipe added. Check the type and steps, and edit anything that’s off.",
   again: "You already had this recipe, so it wasn’t added twice. Its date is now today, and any changes you’ve made are kept.",
   saved: "Changes saved.",
@@ -271,13 +278,42 @@ const Changed = ({ text, timers }: { text: string; timers?: boolean }) => (
   <>{namePieces(text).map((p) => (typeof p === "string" ? <Swapped text={p} timers={timers} /> : <b class="ingredient"><Swapped text={p.name} /></b>))}</>
 );
 
-/** The recipe in the size and units asked for, with what Blue Apron replaced. */
-function asShown(recipe: Saved, swaps: Swap[], convection: boolean, size: string, units: string) {
+/** The recipe in the size and units asked for, with your own changes and what Blue Apron replaced. */
+function asShown(saved: Saved, changes: LineChange[], swaps: Swap[], convection: boolean, size: string, units: string) {
+  const { recipe, lines } = withChanges(saved, changes);
+  const before = scaleRecipe(saved, size).ingredients.map((i) => chooseUnits(i, units));
   const scaled = scaleRecipe(recipe, size);
   const amounts = withAmounts(recipe, size, units, applySwaps(recipe, swaps).ingredients.map(onlyNew));
   const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps);
-  return { scaled, r: { ...r, ingredients: r.ingredients.map((i, n) => markIngredient(i, n < scaled.ingredients.length ? given(scaled.ingredients[n], units) : "")) } };
+  const ingredients = r.ingredients.map((i, n) => {
+    const now = markIngredient(i, n < scaled.ingredients.length ? given(scaled.ingredients[n], units) : "");
+    return lines[n] && lines[n].now !== lines[n].was ? mark(before[n], onlyNew(now)) : now;
+  });
+  return { scaled, lines, r: { ...r, ingredients } };
 }
+
+const Pencil = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 1-4.5L16.5 4a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.5 19Z M14.5 6 18 9.5" /></svg>;
+
+/** Changes one ingredient where it stands. The shopping list gives one for each recipe the item is in, and `list` keeps it there. */
+const Change = ({ lines, list, back }: { lines: ListLine[]; list?: boolean; back?: string }) => (
+  <details class="change">
+    <summary aria-label={`Change ${lines[0].now}`} title="Change"><Pencil /></summary>
+    {lines.map((l) => (
+      <form method="post" action={`/r/${l.id}/change`}>
+        <input type="hidden" name="line" value={String(l.line)} /><input type="hidden" name="was" value={l.was} /><input type="hidden" name="variant" value={l.variant} />
+        {list ? <input type="hidden" name="list" value="1" /> : <input type="hidden" name="back" value={back} />}
+        <label>{lines.length > 1 && <small>{l.title}</small>}<input name="now" value={l.now} aria-label="Ingredient" maxlength={300} required autocomplete="off" /></label>
+        {l.sized && <p class="tip">Write the amount for the recipe’s original size.</p>}
+        <p class="actions">
+          <button name="how" value="mark">{list ? "Change on this list" : "Change"}</button>
+          {l.own && <button class="plain" name="how" value="save">Save to recipe</button>}
+          {l.changed && <button class="undo" name="how" value="undo" formnovalidate>Undo</button>}
+        </p>
+      </form>
+    ))}
+    <p class="tip">{list ? "Change on this list leaves the recipe alone." : "Change shows the new one next to the old."}{lines.some((l) => l.own) && " Save to recipe replaces it, and keeps the old recipe as an earlier version."}</p>
+  </details>
+);
 
 /** Two circles checked and one still to do, like a list in Reminders. */
 const ListIcon = () => (
@@ -292,8 +328,8 @@ const ListIcon = () => (
  * One step at a time, on any device. HomeView's own cooking view leaves out photos and bold. It has no JSON-LD, so
  * that view isn't offered here. `back` is the recipe's page. Swiping is scrolling; the rest is public/cook.js.
  */
-export function CookPage({ recipe, swaps, convection, size, units, back, cooked }: { recipe: Saved; swaps: Swap[]; convection: boolean; size: string; units: string; back: string; cooked: boolean }) {
-  const { r } = asShown(recipe, swaps, convection, size, units);
+export function CookPage({ recipe, changes, swaps, convection, size, units, back, cooked }: { recipe: Saved; changes: LineChange[]; swaps: Swap[]; convection: boolean; size: string; units: string; back: string; cooked: boolean }) {
+  const { r } = asShown(recipe, changes, swaps, convection, size, units);
   const slides = r.steps.flatMap((s, n) => {
     const name = s.title || `Step ${n + 1}`;
     return toSlides([{ ...s, title: name }]).map((slide) => ({ ...slide, name }));
@@ -313,7 +349,7 @@ export function CookPage({ recipe, swaps, convection, size, units, back, cooked 
             {s.image ? <div class="with-photo"><p><Changed text={s.text} timers /></p><img src={s.image} alt="" /></div> : <p><Changed text={s.text} timers /></p>}
             {/* public/app.js takes this away on HomeView, where opening the recipe already counted. */}
             {i === slides.length - 1 && !cooked && (
-              <form method="post" action={`/r/${r.id}/cooked`} class="finish" data-finish><input type="hidden" name="back" value={back} /><button class="plain">Mark cooked</button></form>
+              <form method="post" action={`/r/${r.id}/cooked`} class="finish" data-finish><input type="hidden" name="back" value={back} /><button class="plain">Mark as Cooked</button></form>
             )}
           </section>
         ))}
@@ -340,8 +376,9 @@ export function CookPage({ recipe, swaps, convection, size, units, back, cooked 
 }
 
 /** `usual` is the variant the recipe is saved as: the one you ordered. */
-export function RecipePage({ recipe, usual, swaps, versions, version, convection, size, units, origin, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; swaps: Swap[]; versions: Version[]; version: string; convection: boolean; size: string; units: string; origin: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
-  const { scaled, r } = asShown(recipe, swaps, convection, size, units);
+export function RecipePage({ recipe, usual, changes, swaps, versions, version, settings, size, units, origin, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; changes: LineChange[]; swaps: Swap[]; versions: Version[]; version: string; settings: Settings; size: string; units: string; origin: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
+  const { convection } = settings;
+  const { scaled, lines, r } = asShown(recipe, changes, swaps, convection, size, units);
   const oven = usesOven(recipe.steps);
   const variant = r.variant === usual ? "" : r.variant;
   const at = versions.findIndex((v) => v.id === version);
@@ -386,15 +423,28 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
       {/* public/app.js counts it as cooked when this opens on HomeView, but not straight after you've taken that back. */}
       <article data-cook={from === "uncooked" ? undefined : `/r/${r.id}/cooked`}>
         <div class="intro">
-          {r.image && <img src={r.image} alt="" />}
+          <div>
+            {r.image ? <img src={r.image} alt="" /> : version ? <MealPicture type={r.type} /> : (
+              // public/app.js sends the photo as soon as it's chosen, and takes the button away.
+              <form method="post" action={`/r/${r.id}/photo`} enctype="multipart/form-data" class="photo add-photo">
+                <label><img alt="" hidden /><MealPicture type={r.type} /><span>Add a photo</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required data-photo data-send /></label>
+                <button class="plain">Save photo</button>
+              </form>
+            )}
+            {cooked.times > 0 && (
+              <form method="post" action={`/r/${r.id}/cooked`} class="cooked-last">
+                <input type="hidden" name="back" value={link(size, units)} />
+                {times(cooked.times)}, last <Day time={cooked.last!} zone={zone} />{" "}<button class="undo" name="undo" value="1">Undo last</button>
+              </form>
+            )}
+          </div>
           <div>
             <div class="title"><h1>{r.title}</h1><div class="title-buttons"><CopyName recipe={r} /><Favorite recipe={r} /></div></div>
+            {r.source_url && <p class="from">From <a href={r.source_url} rel="noreferrer">{host(r.source_url)}</a></p>}
             {facts.length > 0 && <p class="facts">{facts.map((f) => <span>{f}</span>)}</p>}
-            {r.description && <p class="description">{r.description}</p>}
+            <p class="description">{r.description}{r.description && " "}<a href={`/r/${r.id}/edit`}>Edit</a></p>
             <p class="actions">
               <a href={`/?type=${encodeURIComponent(r.type)}`}>{r.type}</a>
-              {r.source_url && <a href={r.source_url} rel="noreferrer">{host(r.source_url)}</a>}
-              <a href={`/r/${r.id}/edit`}>Edit</a>
               <span class="soft"><Added recipe={r} zone={zone} />{deliveries.length > 0 && `. Delivery: ${deliveries.map((d) => deliveryDay(d)).join("; ")}`}</span>
             </p>
             {r.notes && <p class="note"><strong>My notes:</strong> {r.notes}</p>}
@@ -405,24 +455,6 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
                 {" "}<button class="undo">Undo</button>
               </form>
             ))}
-            <p class="start"><a class="button" data-start href={link(size, units).replace(`/r/${r.id}`, `/r/${r.id}/cook`)}>Start Cooking</a></p>
-            <form method="post" action={`/r/${r.id}/cooked`} class="actions">
-              <input type="hidden" name="back" value={link(size, units)} />
-              {cooked.times > 0 && <span>{times(cooked.times)}, last <Day time={cooked.last!} zone={zone} /></span>}
-              {!cooked.just && <button class="plain">Mark cooked</button>}
-              {cooked.times > 0 && <button class="undo" name="undo" value="1">Undo last</button>}
-            </form>
-            {onList ? <p><a href="/shopping">On your shopping list</a></p> : (
-              <form method="post" action="/shopping/add">
-                <input type="hidden" name="id" value={r.id} /><input type="hidden" name="size" value={size} /><input type="hidden" name="variant" value={variant} /><input type="hidden" name="back" value={link(size, units)} />
-                <button class="plain">Add to shopping list</button>
-              </form>
-            )}
-            {/* public/app.js copies the name before it opens the app. */}
-            <p class="actions">{r.loseit
-              ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
-              : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy name and open Lose It!</a>}</p>
-            <p class="tip"><span class="real-site">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. </span>Start Cooking works on any device you’re signed in on, such as a propped-up iPad.</p>
           </div>
         </div>
         {r.variants.length > 0 && (
@@ -430,6 +462,15 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
             {r.variants.map((v) => <a href={link(size, units, "", v.id === usual ? "" : v.id)} aria-current={v.id === r.variant ? "true" : undefined}>{v.name}{v.id === usual && deliveries.length > 0 && " (ordered)"}</a>)}
           </nav>
         )}
+        <div class="start">
+          <a class="button" data-start href={link(size, units).replace(`/r/${r.id}`, `/r/${r.id}/cook`)}>Start Cooking</a>
+          {!cooked.just && <form method="post" action={`/r/${r.id}/cooked`}><input type="hidden" name="back" value={link(size, units)} /><button class="plain">Mark as Cooked</button></form>}
+          {/* public/app.js copies the name before it opens the app. */}
+          {settings.lose_it && (r.loseit
+            ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
+            : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy for Lose It!</a>)}
+        </div>
+        {settings.cook_tip && <p class="tip cook-tip"><span class="real-site">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. </span>Start Cooking works on any device you’re signed in on, such as a propped-up iPad.</p>}
         <div class="method">
           <section>
             <div class="sizes">
@@ -444,7 +485,18 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
               )}
             </div>
             {size && <p class="tip">These amounts, the ones in brackets in the steps, and the servings are {SIZES[size].word}. Anything else in the steps, such as water, pan sizes and cooking times, is for the original recipe.</p>}
-            <ul class="ingredients">{r.ingredients.map((i) => <li><Changed text={i} /></li>)}</ul>
+            <ul class="ingredients">{r.ingredients.map((i, n) => (
+              <li>
+                <span><Changed text={i} /></span>
+                {lines[n] && !version && <Change lines={[{ ...lines[n], id: r.id, variant: r.variant, own: r.variant === usual, changed: lines[n].now !== lines[n].was, sized: size !== "" }]} back={link(size, units)} />}
+              </li>
+            ))}</ul>
+            {onList ? <p class="to-list"><a href="/shopping">On your shopping list</a></p> : (
+              <form method="post" action="/shopping/add" class="to-list">
+                <input type="hidden" name="id" value={r.id} /><input type="hidden" name="size" value={size} /><input type="hidden" name="variant" value={variant} /><input type="hidden" name="back" value={link(size, units)} />
+                <button class="plain">Add to Shopping List</button>
+              </form>
+            )}
           </section>
           <section>
             <div class="sizes">
@@ -465,7 +517,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
         {nutrition.length > 0 && (
           <details>
             <summary>Nutrition per serving</summary>
-            {swaps.length > 0 && <p class="tip">This is for the original ingredients.</p>}
+            {(swaps.length > 0 || lines.some((l) => l.now !== l.was)) && <p class="tip">This is for the original ingredients.</p>}
             <dl class="nutrition">{nutrition.map(([name, amount]) => <div><dt>{name}</dt><dd>{amount}</dd></div>)}</dl>
           </details>
         )}
@@ -741,6 +793,21 @@ export function ConfirmPage({ groups, newer, photos, gone, changes, missing, pag
 
 export type Mail = { id: number; received_at: number; subject: string; text: string; result: string };
 
+export const SettingsPage = ({ settings, saved }: { settings: Settings; saved: boolean }) => (
+  <Layout title="Settings">
+    <h1>Settings</h1>
+    {saved && <p class="notice" role="status">Saved, for all your devices.</p>}
+    <form method="post" action="/settings" class="settings">
+      {Object.entries(SETTINGS).map(([name, s]) => (
+        <label><input type="checkbox" name={name} checked={settings[name as keyof Settings]} /><span>{s.label}<small>{s.about}</small></span></label>
+      ))}
+      <p class="actions"><button>Save</button></p>
+    </form>
+    <h2>Devices and backup</h2>
+    <p><a href="/devices">See signed-in devices, forwarded emails and the backup</a></p>
+  </Layout>
+);
+
 export const DevicesPage = ({ sessions, address, mail, current, zone }: { sessions: Session[]; address: string; mail: Mail[]; current: string; zone: string }) => (
   <Layout title="Devices">
     <section class="real-site">
@@ -815,7 +882,10 @@ export const ShoppingPage = ({ chosen, items, all }: { chosen: Shopping[]; items
             <h2 class="aisle">{aisle}</h2>
             <ul class="shopping">
               {items.map((i) => (
-                <li><label><input type="checkbox" data-item={i.text} data-label={i.label} /><span>{i.label}{chosen.length > 1 && <small>{i.from.join(", ")}</small>}</span></label></li>
+                <li>
+                  <label><input type="checkbox" data-item={i.text} data-label={i.label} /><span>{i.label}{i.instead.length > 0 && <small>In place of {i.instead.join("; ")}</small>}{chosen.length > 1 && <small>{i.from.join(", ")}</small>}</span></label>
+                  {i.lines.length > 0 && <Change lines={i.lines} list />}
+                </li>
               ))}
             </ul>
           </section>

@@ -10,12 +10,12 @@ const go = (path, { form, origin = base, signedIn = true } = {}) => fetch(base +
 });
 
 // Signed out: no page and no write gets through.
-for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/r/abc/edit", "/r/abc/cook", "/shopping", "/backup", "/photo/abc"]) {
+for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/settings", "/r/abc/edit", "/r/abc/cook", "/shopping", "/backup", "/photo/abc"]) {
   const res = await go(path, { signedIn: false });
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
 }
-for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/add/photo", "/r/abc/delete", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
+for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/add/photo", "/r/abc/delete", "/r/abc/change", "/r/abc/photo", "/settings", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
   assert.equal((await go(path, { form: { a: "1" }, signedIn: false })).status, 401, path);
 }
 
@@ -237,16 +237,16 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.doesNotMatch(same, /Update from the website/);
   assert.match(await preview(at("2 eggs")), /different from yours[^]*Keep mine[^]*Update from the website/);
   assert.equal((await go("/add/page", { form: { page: at("2 eggs"), pick: "0-0" } })).headers.get("location"), `${to}?from=again`);
-  assert.match(await (await go(to)).text(), /<li>1 egg<\/li>/, "keeping mine changes nothing");
+  assert.match(await (await go(to)).text(), /<li><span>1 egg<\/span>/, "keeping mine changes nothing");
   assert.equal((await go("/add/page", { form: { page: at("2 eggs"), pick: "0-0", update: "1" } })).headers.get("location"), `${to}?from=refreshed`);
   const updated = await (await go(to)).text();
-  assert.match(updated, /Version 2 of 2[^]*<li>2 eggs<\/li>[^]*Update from example\.com/);
-  assert.match(await (await go(to + "?version=" + updated.match(/version=(\d+)/)[1])).text(), /<li>1 egg<\/li>/);
+  assert.match(updated, /Version 2 of 2[^]*<li><span>2 eggs<\/span>[^]*Update from example\.com/);
+  assert.match(await (await go(to + "?version=" + updated.match(/version=(\d+)/)[1])).text(), /<li><span>1 egg<\/span>/);
   // example.com has no such page or no recipe, so nothing may change.
   const failed = await go(`${to}/refresh`, { form: { a: "1" } });
   assert.equal(failed.status, 422);
   assert.match(await failed.text(), /Your recipe hasn’t changed/);
-  assert.match(await (await go(to)).text(), /Version 2 of 2[^]*<li>2 eggs<\/li>/);
+  assert.match(await (await go(to)).text(), /Version 2 of 2[^]*<li><span>2 eggs<\/span>/);
 
   // Pasting one with the same name offers to make it a new version.
   const text = `# again, ${tag}!\n## Ingredients\n- 5 eggs\n## Steps\n1. Fry & "serve".`;
@@ -277,14 +277,14 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
     return week.lastIndexOf('class="cooked"', i) > week.lastIndexOf('class="week"', i);
   };
   assert.equal(await put(), false);
-  assert.match(await show(), /data-cook=[^]*Mark cooked/);
+  assert.match(await show(), /data-cook=[^]*Mark as Cooked/);
   assert.ok((await show()).includes(`data-copy="Blue Apron Smoke d cook ${tag}"`));
   assert.ok((await (await go("/?source=blueapron")).text()).includes(`data-copy="Blue Apron Smoke d cook ${tag}"`));
   assert.match(await show(path), /class="copy-name" data-copy="(?!Blue Apron)/);
   assert.equal((await go(`${at}/cooked`, { form: { seen: "1" } })).status, 204);
   await go(`${at}/cooked`, { form: { seen: "1" } });
   assert.match(await show(), /Cooked once, last/);
-  assert.doesNotMatch(await show(), />Mark cooked</);
+  assert.doesNotMatch(await show(), />Mark as Cooked</);
   assert.equal(await put(), true);
   const undone = (await go(`${at}/cooked`, { form: { undo: "1", back: at + "?size=half" } })).headers.get("location");
   assert.equal(undone, `${at}?size=half&from=uncooked`);
@@ -442,6 +442,49 @@ assert.equal((await page$()).match(/<ol class="steps">[^]*?<\/ol>/)[0], before.m
 await go("/shopping/add", { form: { id: path.slice(3), size: "double", back: `${path}?size=double` } });
 assert.match(await page$(), /On your shopping list/);
 assert.match(await (await go("/shopping")).text(), /href="shortcuts:[^]*data-find[^]*data-filters/);
+{
+  // Changing one ingredient: beside the recipe, only on the list, then in the recipe.
+  const say = `Swap ${tag}`;
+  const added = (await go("/new", { form: { title: say, type: "Main", ingredients: "8 corn tortillas\n1 cup salsa", steps: "Warm the corn tortillas." } })).headers.get("location").split("?")[0];
+  const id = added.slice(3);
+  const base = { line: "0", was: "8 corn tortillas", variant: "", how: "mark" };
+  const see = async (path = added) => (await go(path)).text();
+  await go("/shopping/add", { form: { id } });
+  await go(`${added}/change`, { form: { ...base, now: "10 flour tortillas", list: "1" } });
+  assert.match(await see("/shopping"), /Flour tortillas, 10<small>In place of Corn tortillas, 8/);
+  assert.doesNotMatch(await see(), /flour tortillas/, "a change on the list stays there");
+  await go(`${added}/change`, { form: { ...base, now: "6 flour tortillas", back: `${added}?size=double` } });
+  let page = await see(`${added}?size=double`);
+  assert.match(page, /<del>16 corn tortillas<\/del> <ins>(?:<[^>]*>)*12(?:<[^>]*>)* flour tortillas/);
+  assert.match(page, /"12 flour tortillas \(in place of corn tortillas\)"/, "HomeView is told");
+  assert.doesNotMatch(page, /Warm the corn/);
+  assert.match(await see("/shopping"), /Flour tortillas, 10/, "the list's own change wins there");
+  await go("/shopping/remove", { form: { id } });
+  await go("/shopping/add", { form: { id } });
+  assert.match(await see("/shopping"), /Flour tortillas, 6/, "and goes when the recipe leaves the list");
+  await go(`${added}/change`, { form: { ...base, now: "6 flour tortillas", how: "undo" } });
+  assert.doesNotMatch(await see(), /flour tortillas/);
+  await go(`${added}/change`, { form: { ...base, now: "6 flour tortillas", how: "save" } });
+  page = await see();
+  assert.match(page, /Version 2 of 2[^]*6(?:<[^>]*>)* flour tortillas/);
+  assert.doesNotMatch(page, /<del>|corn/);
+  assert.match(await see(`${added}?version=${/version=(\d+)/.exec(page)[1]}`), /8(?:<[^>]*>)* corn tortillas/);
+  assert.equal((await go(`${added}/change`, { form: { ...base, now: "1 pita" } })).status, 409);
+  // A photo from the recipe's own page
+  assert.match(page, /class="photo add-photo"/);
+  const photo = new FormData();
+  photo.append("photo", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])]), "a.jpg");
+  assert.equal((await go(`${added}/photo`, { form: photo })).status, 303);
+  assert.match(await see(), /<img src="\/photo\/[0-9a-f]{32}"/);
+  // Settings
+  assert.match(await see(), /Copy for Lose It!/);
+  const boxes = await see("/settings");
+  const before = Object.fromEntries([...boxes.matchAll(/name="(\w+)" checked/g)].map((m) => [m[1], "on"]));
+  await go("/settings", { form: { cook_tip: "on" } });
+  assert.doesNotMatch(await see(), /Lose It!/);
+  await go("/settings", { form: { ...before, saved: "1" } });
+  await go(`${added}/delete`, { form: { a: "1" } });
+}
 {
   const notPhoto = new FormData();
   notPhoto.append("pages", new Blob(["not a photo"]), "page.jpg");
