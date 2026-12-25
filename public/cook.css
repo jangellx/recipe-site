@@ -33,8 +33,16 @@ body.cooking { display: flex; flex-direction: column; height: 100dvh; overflow: 
 .timer strong { font-variant-numeric: tabular-nums; }
 .timer.ringing small { color: inherit; }
 .timer > button { flex: none; padding: .4rem .9rem; }
-.panel { width: 100%; max-width: 36rem; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; padding: 0 1.1rem 1rem; border: 0; background: var(--page); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
-.panel::backdrop { background: rgb(0 0 0 / .4); }
+.panel { position: fixed; inset: 0 0 0 auto; z-index: 1; box-shadow: 0 0 0 200vmax rgb(0 0 0 / .4); width: 100%; max-width: 36rem; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0 1.1rem 1rem; border: 0; background: var(--page); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
+.panel::backdrop { background: none; }
+/*
+ * It slides in from the side its button is on, and back out. Safari drops a closing popover at once, so this one is
+ * only ever hidden, never removed, and its shadow dims the page in place of a backdrop.
+ */
+.panel:not(:popover-open) { display: block; visibility: hidden; translate: 100%; box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0); }
+@media (prefers-reduced-motion: no-preference) {
+  .panel { transition: translate .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, visibility .3s; }
+}
 .panel-top { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: .6rem 0; background: var(--page); }
 .panel-top h2 { margin: 0; }
 .unseen:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }

@@ -136,6 +136,7 @@ ins { text-decoration: none; font-weight: 600; }
 .cook { margin-top: auto; padding-top: .6rem; }
 .cooked { margin-top: .75rem; }
 .cooked summary { font-size: 1.0625rem; color: var(--soft); margin-bottom: .6rem; }
+.start { text-align: center; }
 .actions + form, .actions + p { margin-top: 1rem; }
 .step { display: grid; gap: .7rem; }
 .step img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: .9rem; background: var(--panel); }

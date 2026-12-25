@@ -401,7 +401,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
                 {" "}<button class="undo">Undo</button>
               </form>
             ))}
-            <p><a class="button" href={link(size, units).replace(`/r/${r.id}`, `/r/${r.id}/cook`)}>Cook step by step</a></p>
+            <p class="start"><a class="button" data-start href={link(size, units).replace(`/r/${r.id}`, `/r/${r.id}/cook`)}>Start Cooking</a></p>
             <form method="post" action={`/r/${r.id}/cooked`} class="actions">
               <input type="hidden" name="back" value={link(size, units)} />
               {cooked.times > 0 && <span>{times(cooked.times)}, last <Day time={cooked.last!} zone={zone} /></span>}
@@ -418,7 +418,7 @@ export function RecipePage({ recipe, usual, swaps, versions, version, convection
             <p class="actions">{r.loseit
               ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
               : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy name and open Lose It!</a>}</p>
-            <p class="tip"><span class="real-site">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. </span>Cook step by step works on any device you’re signed in on, such as a propped-up iPad.</p>
+            <p class="tip"><span class="real-site">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. </span>Start Cooking works on any device you’re signed in on, such as a propped-up iPad.</p>
           </div>
         </div>
         {r.variants.length > 0 && (

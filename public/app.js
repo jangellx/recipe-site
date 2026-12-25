@@ -53,6 +53,14 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") remeasure(e);
 });
 
+// Starting to cook begins at the first page with nothing checked. Reloading the Cook page, or coming back to it, keeps
+// your place, which public/cook.js saves under the page's address.
+document.addEventListener("click", (e) => {
+  const start = e.target.closest("[data-start]");
+  if (!start) return;
+  try { localStorage.removeItem(`cook:${start.pathname}${start.search}`); } catch {}
+});
+
 // Phone photos are several megabytes. This makes them small enough to keep, and drops where they were taken.
 async function shrink(file, longest) {
   const photo = await createImageBitmap(file);
