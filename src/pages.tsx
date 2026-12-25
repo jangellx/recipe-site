@@ -901,8 +901,8 @@ export const ShoppingPage = ({ chosen, items, all, choosing }: { chosen: Shoppin
       </div>
     </div>
     <nav class="tabs" aria-label="Shopping">
-      <a href="/shopping?by=list" aria-current={choosing ? undefined : "page"} data-to-list>Shopping List <span class="count">{items.length}</span></a>
       <a href="/shopping?by=choose" aria-current={choosing ? "page" : undefined}>Choose Recipes <span class="count" data-picked>{chosen.length}</span></a>
+      <a href="/shopping?by=list" aria-current={choosing ? undefined : "page"} data-to-list>Shopping List <span class="count">{items.length}</span></a>
     </nav>
     {!choosing && items.length > 0 && (
       <>
