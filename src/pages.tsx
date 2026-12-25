@@ -927,18 +927,19 @@ const listText = (items: Item[]) => byAisle(items).flatMap((g) => g.items.map((i
 const REMIND = "shortcuts://run-shortcut?name=Send%20to%20Reminders&input=text&text=";
 
 /** `choosing` shows the recipes to pick from, in place of the list. */
-export const ShoppingPage = ({ chosen, items, all, choosing, list, zone }: { chosen: Shopping[]; items: Item[]; all: Choice[]; choosing: boolean; list: boolean; zone: string }) => (
+export const ShoppingPage = ({ chosen, items, all, choosing, list, lastSize, zone }: { chosen: Shopping[]; items: Item[]; all: Choice[]; lastSize: string; choosing: boolean; list: boolean; zone: string }) => (
   <Layout title="Shopping list">
     <div class="heading">
       <h1>Shopping list</h1>
       <div class="actions">
-        {choosing && <button form="choose">Update List</button>}
-        {chosen.length > 0 && <form method="post" action="/shopping/choose" data-confirm="Clear the whole list?"><button class="plain" aria-label="Clear the list">Clear</button></form>}
+        {/* public/app.js updates the list as recipes are picked. */}
+        {choosing && <noscript><button form="choose">Update List</button></noscript>}
+        {(choosing || chosen.length > 0) && <form method="post" action="/shopping/choose" data-confirm="Clear the whole list?" data-clear hidden={!chosen.length}><button class="plain" aria-label="Clear the list">Clear</button></form>}
       </div>
     </div>
     <nav class="tabs" aria-label="Shopping">
       <a href="/shopping?by=choose" aria-current={choosing ? "page" : undefined}>Choose Recipes <span class="count" data-picked>{chosen.length}</span></a>
-      <a href="/shopping?by=list" aria-current={choosing ? undefined : "page"} data-to-list>Shopping List <span class="count">{items.length}</span></a>
+      <a href="/shopping?by=list" aria-current={choosing ? undefined : "page"} data-to-list>Shopping List <span class="count" data-items>{items.length}</span></a>
     </nav>
     {!choosing && items.length > 0 && (
       <>
@@ -991,14 +992,16 @@ export const ShoppingPage = ({ chosen, items, all, choosing, list, zone }: { cho
     {choosing && <>
       <p class="find" hidden><input type="search" data-find placeholder="Search by name" aria-label="Search recipes by name" autocomplete="off" /></p>
       <div class="bar"><ChoiceFilters all={all} /><ViewSwitch page="shopping" list={list} /></div>
-      <form method="post" action="/shopping/choose" id="choose" data-view={list ? "list" : "grid"}>
+      <form method="post" action="/shopping/choose" id="choose" autocomplete="off" data-view={list ? "list" : "grid"}>
         {TYPES.map((t) => ({ t, items: all.filter((r) => r.type === t) })).filter((g) => g.items.length).map((g) => (
           <section data-group>
             <h2 class="week">{g.t}</h2>
             <ul class="cards choices">
               {g.items.map((r) => (
-                <li data-type={r.type} data-favorite={r.favorite} data-source={r.blueApron} data-quick={r.quick ?? 0}>
+                <li data-type={r.type} data-favorite={r.favorite} data-source={r.blueApron} data-quick={r.quick ?? 0} data-variant={chosen.find((c) => c.id === r.id)?.chosen ?? ""}>
                   <label><input type="checkbox" name="pick" value={r.id} checked={chosen.some((c) => c.id === r.id)} /><About recipe={r} zone={zone} /></label>
+                  {/* The stylesheet shows this once the recipe is checked. */}
+                  <select name={`size_${r.id}`} aria-label={`Size of ${r.title}`}>{Object.entries(SIZES).map(([key, s]) => <option value={key} selected={key === (chosen.find((c) => c.id === r.id)?.size ?? lastSize)}>{s.label}</option>)}</select>
                 </li>
               ))}
             </ul>

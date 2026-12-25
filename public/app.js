@@ -261,18 +261,43 @@ if (boxes.length) {
   leaveOut();
 }
 
-// Counts the recipes as you choose them. Going back to the list saves them, so none are lost.
+// Picking a recipe, or its size, updates the list right away. Only that recipe is sent, so a page left
+// open can't undo what another device did. They go one at a time, in order.
 const choose = document.getElementById("choose");
 if (choose) {
-  const picks = [...choose.querySelectorAll("[name=pick]")];
-  const count = () => { document.querySelector("[data-picked]").textContent = picks.filter((p) => p.checked).length; };
-  choose.addEventListener("change", count);
-  addEventListener("pageshow", count);
-  document.querySelector("[data-to-list]").addEventListener("click", (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || !picks.some((p) => p.checked !== p.defaultChecked)) return;
-    e.preventDefault();
-    choose.requestSubmit();
+  let saving = Promise.resolve();
+  let waiting = 0;
+  const save = async (row, box, size, sized) => {
+    const body = new URLSearchParams({ id: box.value, size: size.value, variant: row.dataset.variant });
+    if (sized) body.set("remember", "1");
+    const res = await fetch(choose.action.replace(/choose$/, box.checked ? "add" : "remove"), { method: "POST", body, keepalive: true });
+    if (!res.ok) throw new Error(res.status);
+    // It answers with the shopping page, which has the new counts.
+    const page = new DOMParser().parseFromString(await res.text(), "text/html");
+    for (const name of ["[data-items]", "[data-picked]"]) document.querySelector(name).textContent = page.querySelector(name).textContent;
+    document.querySelector("[data-clear]").hidden = !choose.querySelector("[name=pick]:checked");
+  };
+  choose.addEventListener("change", (e) => {
+    const row = e.target.closest("li");
+    const [box, size] = [row.querySelector("[name=pick]"), row.querySelector("select")];
+    // The next recipe you check starts with the size you picked last.
+    const sized = e.target === size;
+    if (sized) for (const li of choose.querySelectorAll("li:not(:has(input:checked))")) li.querySelector("select").value = size.value;
+    waiting++;
+    saving = saving.then(() => save(row, box, size, sized)).catch(() => {
+      if (e.target === box) box.checked = !box.checked;
+      alert("Couldn’t update the shopping list. Check your connection, or sign in again.");
+    }).finally(() => waiting--);
   });
+  document.querySelector("[data-to-list]").addEventListener("click", async (e) => {
+    if (!waiting || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const { href } = e.currentTarget;
+    await saving;
+    location.href = href;
+  });
+  // Going back to this page can show it as it was before.
+  addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 }
 
 // The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.

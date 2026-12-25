@@ -136,6 +136,11 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 
 After changing it, import it on an iPhone or simulator, look at every step for blanks, and run it on a recipe page and on the orders page.
 
+## Choosing recipes to shop for
+
+- `public/app.js` sends only the recipe that was changed, never the whole form, so a page left open can't undo another device's picks. The whole form is for when JavaScript is off.
+- The size picked last (`shopping_size` in `settings`) is only for recipes not on the list yet.
+
 ## Style
 
 - Plain words in the interface, and small functions. Comments say why, not what.

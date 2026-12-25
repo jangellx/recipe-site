@@ -10,7 +10,11 @@ const NAMES = Object.keys(SETTINGS) as (keyof Settings)[];
 export const settingsQuery = (db: D1Database) => db.prepare("SELECT key, value FROM settings WHERE key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(NAMES));
 export const readSettings = (rows: { key: string; value: string }[]) =>
   Object.fromEntries(NAMES.map((name) => [name, (rows.find((r) => r.key === name)?.value ?? (SETTINGS[name].usual ? "1" : "0")) === "1"])) as Settings;
-export const saveSetting = (db: D1Database, name: keyof Settings, on: boolean) =>
-  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value").bind(name, on ? "1" : "0");
+const save = (db: D1Database, key: string, value: string) =>
+  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value").bind(key, value);
+export const saveSetting = (db: D1Database, name: keyof Settings, on: boolean) => save(db, name, on ? "1" : "0");
+/** The size last picked for the shopping list, which the next recipe starts with. */
+export const lastSizeQuery = (db: D1Database) => db.prepare("SELECT value FROM settings WHERE key = 'shopping_size'");
+export const saveLastSize = (db: D1Database, size: string) => save(db, "shopping_size", size);
 /** Every setting as the form sent it. A box that isn't ticked isn't sent. */
 export const saveSettings = (db: D1Database, form: FormData) => NAMES.map((name) => saveSetting(db, name, form.has(name)));

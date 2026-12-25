@@ -242,8 +242,12 @@ ins { text-decoration: none; font-weight: 600; }
 .view svg { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .choices li[hidden], [data-group][hidden] { display: none; }
-[data-view="grid"] .choices input { position: absolute; top: .6rem; right: .6rem; width: 1.9rem; height: 1.9rem; }
-[data-view="grid"] .choices label:has(:checked) :is(img, .no-photo) { outline: 4px solid var(--accent); outline-offset: 2px; }
+[data-view="grid"] .choices input { position: absolute; top: .45rem; right: .45rem; margin: 0; width: 1.9rem; height: 1.9rem; }
+/* Drawn over the picture, as Safari cuts off an outline around one. */
+[data-view="grid"] .choices li:has(input:checked)::after { content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: 4 / 3; box-shadow: inset 0 0 0 5px var(--accent); border-radius: .9rem; pointer-events: none; }
+.choices select { display: none; width: auto; min-height: 2.5rem; padding: .3rem .6rem; }
+.choices li:has(input:checked) select { display: block; }
+[data-view="grid"] .choices select { margin-top: .5rem; }
 
 [data-view="list"] .cards { display: block; overflow: visible; padding: 0; }
 [data-view="list"] .cards li { display: flex; flex-flow: row wrap; align-items: center; gap: .25rem .5rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }

@@ -447,11 +447,41 @@ assert.match(await page$(), /On your shopping list/);
   assert.match(list, /aria-label="Clear the list"[^]*aria-current="page"[^>]*>Shopping List[^]*Copy List[^]*href="shortcuts:[^]*data-item/);
   assert.doesNotMatch(list, /name="pick"/);
   assert.match(choose, /<button form="choose">Update List[^]*aria-current="page">Choose Recipes[^]*data-find[^]*data-filters[^]*name="pick"/);
-  assert.doesNotMatch(choose, /data-item/);
+  assert.doesNotMatch(choose, /data-item=/);
   for (const html of [list, choose]) {
-    assert.equal(Number(html.match(/Shopping List <span class="count">(\d+)/)[1]), list.match(/data-item=/g).length);
+    assert.equal(Number(html.match(/data-items="[^"]*">(\d+)/)[1]), list.match(/data-item=/g).length);
     assert.equal(Number(html.match(/data-picked="[^"]*">(\d+)/)[1]), choose.match(/name="pick"[^>]* checked/g).length);
   }
+}
+{
+  // Choosing recipes with a size each. What was chosen before goes back at the end.
+  const see = async (q) => (await (await go(`/shopping?by=${q}`)).text());
+  const sizeOf = (html, id) => (html.match(new RegExp(`name="size_${id}"[^]*?</select>`))[0].match(/value="(\w*)" selected/) ?? [])[1];
+  const html = await see("choose");
+  const had = [...html.matchAll(/value="(\w+)" checked/g)].map((m) => m[1]);
+  const [one, two] = [...html.matchAll(/name="pick" value="(\w+)"/g)].map((m) => m[1]).filter((id) => !had.includes(id));
+  const pick = async (sizes) => {
+    const form = new FormData();
+    for (const [id, size] of Object.entries(sizes)) { form.append("pick", id); form.append(`size_${id}`, size); }
+    assert.equal((await go("/shopping/choose", { form })).status, 303);
+    return see("choose");
+  };
+  const before = Object.fromEntries(had.map((id) => [id, sizeOf(html, id)]));
+  let now = await pick({ ...before, [one]: "double", [two]: "nonsense" });
+  assert.deepEqual([sizeOf(now, one), sizeOf(now, two)], ["double", ""]);
+  assert.match(await see("list"), new RegExp(`/r/${one}\\?size=double`));
+  // The size picked last is where the next recipe starts, unless it came from a recipe's own page.
+  const other = [...now.matchAll(/name="pick" value="(\w+)"/g)].map((m) => m[1]).find((id) => ![...had, one, two].includes(id));
+  const was = sizeOf(now, other);
+  await go("/shopping/add", { form: { id: one, size: "quarter", remember: "1" } });
+  await go("/shopping/add", { form: { id: one, size: "double" } });
+  now = await see("choose");
+  assert.deepEqual([sizeOf(now, one), sizeOf(now, two), sizeOf(now, other)], ["double", "", "quarter"]);
+  await go("/shopping/add", { form: { id: one, size: was, remember: "1" } });
+  now = await pick({ ...before, [one]: "half" });
+  assert.equal(sizeOf(now, one), "half");
+  now = await pick(before);
+  assert.deepEqual([...now.matchAll(/value="(\w+)" checked/g)].map((m) => m[1]), had);
 }
 {
   // Grid or list, for each page. The device is new, so both start as a grid.
