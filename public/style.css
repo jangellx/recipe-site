@@ -141,8 +141,14 @@ ins { text-decoration: none; font-weight: 600; }
 .start { text-align: center; }
 .apart { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--line); }
 .apart h2 { margin-top: 0; font-size: 1.5rem; }
-.apart h3 { margin-top: 1.75rem; }
-.apart h3 + * { margin-top: 0; }
+.apart h3 { margin-top: 2rem; font-size: 1.25rem; }
+.apart h4 { margin: 1.25rem 0 .25rem; font-size: 1.0625rem; }
+.apart h3 + h4 { margin-top: .5rem; }
+.apart h4 + * { margin-top: 0; }
+.centered { justify-content: center; }
+/* Something to drag to the bookmarks, so it doesn't look like the buttons. */
+.bookmark { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .4rem 1rem .4rem .75rem; border: 2px dashed var(--accent); border-radius: .4rem; background: var(--panel); color: var(--text); font-weight: 600; text-decoration: none; cursor: grab; }
+.bookmark svg { width: 1.25rem; height: 1.25rem; fill: var(--accent); }
 .actions + form, .actions + p { margin-top: 1rem; }
 .step { display: grid; gap: .7rem; }
 .step img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: .9rem; background: var(--panel); }
