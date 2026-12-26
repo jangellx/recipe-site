@@ -41,6 +41,30 @@ test("adds, keeps, replaces and removes photos", async () => {
   assert.equal(typedAddress.recipe.image, "https://example.com/a.jpg");
 });
 
+test("pictures cut from the pages go where they were put", async () => {
+  const cut = (steps: string, ...uses: string[]) => { const f = form({ read_steps: steps }); for (const use of uses) { f.append("page_use", use); f.append("page_photo", new Blob([JPEG]), "picture.jpg"); } return f; };
+  const steps = "Boil the rice until it is tender.\n\nFry the onions slowly in butter.\n\nServe.";
+  const typed = recipe("", [{ text: "Boil the rice until it is tender." }, { text: "Fry the onions slowly in butter." }, { text: "Serve." }]);
+  const r = await good(typed, cut(steps, "main", "1", "nonsense", "7"));
+  assert.equal(r.uploads.length, 2);
+  const [main, step] = r.uploads.map((u) => `/photo/${u.id}`);
+  assert.deepEqual([r.recipe.image, ...r.recipe.steps.map((s) => s.image)], [main, undefined, step, undefined]);
+
+  // A step added before it moves it along, and one reworded entirely keeps its place.
+  const moved = await good(recipe("", [{ text: "Rinse." }, ...typed.steps]), cut(steps, "1"));
+  assert.deepEqual(moved.recipe.steps.map((s) => Boolean(s.image)), [false, false, true, false]);
+  const reworded = await good(recipe("", [typed.steps[0], { text: "Something else." }]), cut(steps, "1"));
+  assert.deepEqual(reworded.recipe.steps.map((s) => Boolean(s.image)), [false, true]);
+
+  const both = cut(steps, "main");
+  both.append("photo", new Blob([JPEG]), "mine.jpg");
+  assert.equal((await good(typed, both)).uploads.length, 1, "a photo you chose yourself wins");
+
+  // For a new version, the steps' numbers are the new one's, not the saved recipe's.
+  const version = await good(typed, cut(steps, "2"), recipe(mine, [{ text: "Boil the rice until it is tender.", image: mine }]));
+  assert.deepEqual([version.recipe.image, version.recipe.steps[0].image, Boolean(version.recipe.steps[2].image)], [mine, mine, true]);
+});
+
 test("refuses what isn't a photo, or is too large", async () => {
   const r = recipe("", [{ text: "Stir." }]);
   assert.match(String(await withUploads(r, form({ photo: new Blob(["<html>"], { type: "image/jpeg" }) }))), /isn’t a photo/);

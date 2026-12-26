@@ -1,5 +1,6 @@
 import { LOSE_IT } from "./loseit.ts";
 import { nutritionList } from "./nutrition.ts";
+import { MOST_PAGES, type Picture } from "./read-photo.ts";
 import { isUpload } from "./uploads.ts";
 import { amountPieces, namePieces, plainAmounts, withAmounts } from "./amounts.ts";
 import type { Child } from "hono/jsx";
@@ -19,7 +20,7 @@ import { SETTINGS, type Settings } from "./settings.ts";
 import { toConvection, usesOven } from "./convection";
 import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
-import { TYPES, stepsToText, toJsonLd, toSlides, type Recipe } from "./recipe";
+import { TYPES, stepsToText, toJsonLd, toSlides, type Recipe, type Step } from "./recipe";
 
 export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string; loseit: string };
 export type Card = Pick<Saved, "id" | "title" | "source_url" | "image" | "type" | "total_minutes" | "created_at" | "favorite" | "add_count"> & { calories?: number | null; cooked: number; delivery?: string | null; cycle?: string | null; done?: number | null; score?: number };
@@ -633,7 +634,9 @@ const PhotoInput = ({ name, label, image }: { name: string; label: string; image
 export type Same = { id: string; title: string; created_at: number };
 
 /** What a draft was read from, if that was photos. `cut` means the recipe was too long to read to the end. */
-export type PhotoRead = { pages: string[]; cut?: boolean };
+export type PhotoRead = { pages: string[]; cut?: boolean; found?: Picture[] };
+
+const stepLabel = (s: Step, n: number) => `${n + 1}. ${s.title || (s.text.length > 60 ? `${s.text.slice(0, 57).trim()}…` : s.text)}`;
 
 /** Edits a saved recipe, or starts a new one, from a draft if there is one. `text` is what the draft was read from. */
 export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }: { recipe?: Saved; draft?: Recipe; same?: Same[]; text?: string; photo?: PhotoRead; zone?: string }) {
@@ -644,7 +647,7 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
     <label>{p.label}<input name={p.name} type={p.type ?? "text"} min={p.type === "number" ? "0" : undefined} required={p.required} value={r ? String(r[p.name] ?? "") : ""} /></label>
   );
   return (
-    <Layout title={recipe ? `${draft ? "New version of" : "Edit"} ${recipe.title}` : "New recipe"}>
+    <Layout title={recipe ? `${draft ? "New version of" : "Edit"} ${recipe.title}` : "New recipe"} head={photo?.pages.length ? <script type="module" src="/pictures.js"></script> : undefined}>
       <h1>{recipe ? (draft ? `New version of ${recipe.title}` : "Edit recipe") : "New recipe"}</h1>
       {missing && (missing.length > 0 || !photo) && (
         <p class="notice" role="status">
@@ -659,14 +662,14 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
             {photo.cut && " The recipe was too long to read to the end, so the last part is missing."}
           </p>
           {photo.pages.map((page, i) => <img src={page} alt={photo.pages.length > 1 ? `Your photo, page ${i + 1}` : "Your photo"} />)}
-          {photo.pages.length > 0 && <p class="tip">The photo is only shown here for checking. It isn’t saved.</p>}
+          {photo.pages.length > 0 && <p class="tip">{photo.pages.length > 1 ? "These pages are only shown here for checking. They aren’t saved." : "This page is only shown here for checking. It isn’t saved."}</p>}
         </section>
       )}
       {same.length > 0 && (
         <section class="same">
           <p><strong>You already have {same.length === 1 ? "this recipe" : "recipes with this name"}.</strong> Make this a new version to keep both together, or save it below as a separate recipe.</p>
           {same.map((s) => (
-            <form method="post" action={`/r/${s.id}/version`}>
+            <form method="post" action={`/r/${s.id}/version`} enctype="multipart/form-data" data-carry>
               <input type="hidden" name="text" value={text} />{photo && <input type="hidden" name="photo" value="1" />}
               <a href={`/r/${s.id}`}>{s.title}</a> <span class="soft">Added <Day time={s.created_at} zone={zone} /></span>
               <button class="plain">Make it a new version</button>
@@ -693,12 +696,13 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
           <textarea name="steps" rows={14} required>{r && stepsToText(r.steps)}</textarea>
         </label>
         <label>Description<textarea name="description" rows={3}>{r?.description}</textarea></label>
+        {draft && photo && photo.pages.length > 0 && <PagePictures steps={draft.steps} found={photo.found} keep={Boolean(r?.image)} />}
         <PhotoInput name="photo" label={r?.image ? "Replace the photo" : "Add a photo"} image={r?.image} />
         <label>Or a photo’s web address<input name="image" type="url" value={isUpload(r?.image) ? "" : r?.image} /></label>
         {recipe && !draft ? (
           <details class="photos">
             <summary>Step photos</summary>
-            {recipe.steps.map((s, n) => <PhotoInput name={`step_photo_${n}`} label={`${n + 1}. ${s.title || (s.text.length > 60 ? `${s.text.slice(0, 57).trim()}…` : s.text)}`} image={s.image} />)}
+            {recipe.steps.map((s, n) => <PhotoInput name={`step_photo_${n}`} label={stepLabel(s, n)} image={s.image} />)}
           </details>
         ) : <p class="tip">Once it’s saved, you can add photos to its steps too: choose Edit.</p>}
         <Field name="source_url" label="Source address" type="url" />
@@ -715,16 +719,58 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
           <button class="danger">Delete recipe</button>
         </form>
       )}
+      {photo && photo.pages.length > 0 && <Cutter />}
     </Layout>
   );
 }
+
+/**
+ * The pictures printed on the pages, each with what to use it for. public/pictures.js cuts them out, so it's hidden without it.
+ * `keep` is for a recipe that has a photo already, which only you should replace.
+ */
+const PagePictures = ({ steps, found = [], keep }: { steps: Step[]; found?: Picture[]; keep: boolean }) => (
+  <section class="cuts" data-cuts={JSON.stringify(found)} data-keep={keep ? "" : undefined} aria-labelledby="cuts" hidden>
+    <h2 id="cuts">Pictures on the {found.length ? "pages" : "page"}</h2>
+    <p class="tip">{found.length ? "Check where each one goes, and adjust any that’s cut in the wrong place." : "None were found, but you can cut one out yourself."}</p>
+    <input type="hidden" name="read_steps" value={stepsToText(steps)} />
+    <div class="cut-list"></div>
+    <template>
+      <div class="cut">
+        <button type="button" class="cut-picture" data-adjust aria-label="Adjust this picture"><img alt="" /></button>
+        <div>
+          <label>Use for<select><option value="">Nothing</option><option value="main">The recipe’s photo</option>{steps.map((s, n) => <option value={String(n)}>{stepLabel(s, n)}</option>)}</select></label>
+          <button type="button" class="plain" data-adjust>Adjust</button>
+        </div>
+        <input type="file" hidden />
+      </div>
+    </template>
+    <p><button type="button" class="plain" data-cut-more>Cut Out Another Picture</button></p>
+  </section>
+);
+
+/** Chooses the part of a page to use. */
+const Cutter = () => (
+  <dialog class="cutter" aria-label="Choose the part of the page to use">
+    <div class="cut-page">
+      <img alt="The page" draggable="false" />
+      <div class="cut-box">
+        {["Top left", "Top right", "Bottom left", "Bottom right"].map((name) => <button type="button" data-corner={name.toLowerCase()} aria-label={`${name} corner. Move it with the arrow keys.`}></button>)}
+      </div>
+    </div>
+    <div class="cut-buttons">
+      <button type="button" class="plain" data-cancel>Cancel</button>
+      <span data-pages><button type="button" class="plain round" data-turn="-1" aria-label="Previous page">‹</button><span role="status"></span><button type="button" class="plain round" data-turn="1" aria-label="Next page">›</button></span>
+      <button type="button" data-use autofocus>Use This</button>
+    </div>
+  </dialog>
+);
 
 const ADD_TABS = { "": "Web address", photo: "Photo", bookmark: "Bookmark", manual: "Manually" };
 export type AddTab = keyof typeof ADD_TABS;
 export const isAddTab = (by = ""): by is AddTab => Object.hasOwn(ADD_TABS, by);
 
 export const AddPage = ({ origin, by = "", address, error }: { origin: string; by?: AddTab; address?: string; error?: string }) => (
-  <Layout title="Add recipe">
+  <Layout title="Add recipe" head={by === "photo" ? <script type="module" src="/pictures.js"></script> : undefined}>
     <h1>Add recipe</h1>
     {error && <p class="notice error" role="alert">{error}</p>}
     <form method="post" action="/add/preview" id="from-bookmark" hidden><input type="hidden" name="page" /></form>
@@ -750,9 +796,10 @@ export const AddPage = ({ origin, by = "", address, error }: { origin: string; b
     {by === "photo" && <section class="real-site">
     <h2>Read a recipe from a photo</h2>
     <form method="post" action="/add/photo" class="edit paste" enctype="multipart/form-data">
-      <label>A cookbook page, a recipe card or a screenshot<small>One recipe at a time. If it’s on two pages, choose both photos.</small><input type="file" name="pages" accept="image/jpeg,image/png,image/webp" multiple required data-pages /></label>
-      <p class="actions"><button data-busy="Reading… up to a minute">Read photo</button></p>
-      <p class="tip">Cloudflare’s AI reads it. You check the result against the photo before anything is saved.</p>
+      <label>A cookbook page, a recipe card or a screenshot<small>One recipe at a time, on up to {MOST_PAGES} photos. If it runs over several pages, add them in order, all at once or one by one.</small><input type="file" name="pages" accept="image/jpeg,image/png,image/webp" multiple required data-pages={MOST_PAGES} /></label>
+      <ol class="page-list" hidden></ol>
+      <p class="actions"><button data-busy="Reading… up to a minute">Read recipe</button></p>
+      <p class="tip">Cloudflare’s AI reads it. You check the result against the photos before anything is saved. Pictures printed on the pages can be used for the recipe and its steps.</p>
     </form>
     </section>}
     {by === "bookmark" && <div class="bookmark-help">

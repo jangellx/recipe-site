@@ -22,7 +22,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/changes.ts` | Your own ingredient changes, on a recipe or the shopping list |
 | `src/settings.ts` | What the Settings page turns on and off |
 | `src/uploads.ts` | Photos you add yourself |
-| `src/read-photo.ts` | Reads a recipe from a photo, with Workers AI |
+| `src/read-photo.ts`, `public/pictures.js` | Reads a recipe from photos, with Workers AI, and cuts out the pictures on the pages |
 | `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
 | `src/nutrition.ts`, `src/loseit.ts` | Calories and the rest, and the Lose It! button |
 | `demo/`, `scripts/demo.ts` | The demo: the same site, run by a service worker in the visitor's browser |
@@ -108,7 +108,9 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 
 - Models misread small fractions, and nothing in the answer shows it. Always send the enlarged parts, and never save without the form that says to check. Both were needed when this was tested on a dense, dim page.
 - `npm run dev` has no AI, so try changes with `npm run dev:photos`. Use made-up pages, and compare every amount.
-- The free plan allows 10,000 neurons a day for the account. A page with its parts takes about 30.
+- The free plan allows 10,000 neurons a day for the account. A page with its parts takes about 30, and finding its pictures about 7 more.
+- The model's places for pictures are only near enough, and it often picks the wrong step. Always let them be adjusted. Ask about one page at a time: shown several, it gets the places wrong.
+- All the photos together must fit in the 5 MB a request may have. `prepare` in `public/pictures.js` has the sizes for six pages; check them against a dense, dim page before making them smaller.
 
 ## HomeView
 

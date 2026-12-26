@@ -12,7 +12,7 @@ import { recipeFromText } from "./paste";
 import { SIZES, scaleRecipe } from "./scale";
 import { justCooked, markCooked, markDelivery, unmark } from "./cooked";
 import { findMissing, saveMissing, withoutExtras, withPhotos } from "./photos";
-import { readPhotos } from "./read-photo";
+import { findPictures, readPhotos } from "./read-photo";
 import { changesFor, withChanges, type SavedChange } from "./changes";
 import { lastSizeQuery, readSettings, saveLastSize, saveSetting, saveSettings, settingsQuery } from "./settings";
 import { shoppingList } from "./shopping";
@@ -266,6 +266,17 @@ const getVersion = async (c: Context<App>, id: string, version: string) => {
   return row && (JSON.parse(row.data) as Recipe);
 };
 
+/** The pages a recipe was read from, which public/pictures.js sends along when it becomes a new version. */
+function pagesFrom(form: FormData): PhotoRead {
+  const pages = form.getAll("page").map(String).filter((p) => /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(p));
+  try {
+    const found = JSON.parse(String(form.get("found") ?? "[]"));
+    return { pages, found: Array.isArray(found) ? found : [] };
+  } catch {
+    return { pages };
+  }
+}
+
 app.post("/r/:id/version", async (c) => {
   const recipe = await getRecipe(c);
   if (!recipe) return c.notFound();
@@ -273,7 +284,7 @@ app.post("/r/:id/version", async (c) => {
   const text = String(form.get("text") ?? "");
   const draft = recipeFromText(text);
   // What a pasted recipe doesn't mention carries over.
-  return c.html(<EditPage recipe={recipe} text={text} photo={form.has("photo") ? { pages: [] } : undefined} draft={{ ...draft, title: draft.title || recipe.title, image: draft.image || recipe.image, source_url: recipe.source_url, type: recipe.type, description: draft.description || recipe.description }} />);
+  return c.html(<EditPage recipe={recipe} text={text} photo={form.has("photo") ? pagesFrom(form) : undefined} draft={{ ...draft, title: draft.title || recipe.title, image: draft.image || recipe.image, source_url: recipe.source_url, type: recipe.type, description: draft.description || recipe.description }} />);
 });
 app.post("/r/:id/restore", async (c) => {
   const id = c.req.param("id");
@@ -599,7 +610,7 @@ app.post("/add/photo", async (c) => {
   const files = (await c.req.formData()).getAll("pages").filter((f): f is File => typeof f !== "string" && (f as File).size > 0);
   const read = await readPhotos(c.env.AI, files);
   if ("error" in read) return c.html(<AddPage origin={new URL(c.req.url).origin} by="photo" error={read.error} />, 422);
-  return showDraft(c, read.text, read);
+  return showDraft(c, read.text, { ...read, found: await findPictures(c.env.AI, read.pages, recipeFromText(read.text).steps) });
 });
 
 // What the Save Recipe bookmark read from pages open in your own browser (src/bookmark.ts).

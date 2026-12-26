@@ -239,7 +239,7 @@ addEventListener("storage", (e) => {
 
 // ---------- Full screen ----------
 
-// iPads and computers can; iPhones can't, so there's no button.
+// iPads and computers can. iPhones can't, so there's no button, but one shows on any small screen that can.
 const full = document.querySelectorAll("[data-full]");
 document.documentElement.classList.toggle("can-fill", Boolean(document.fullscreenEnabled));
 for (const button of full) button.addEventListener("click", () => {

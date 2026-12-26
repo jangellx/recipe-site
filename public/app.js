@@ -65,7 +65,8 @@ document.addEventListener("click", (e) => {
 async function shrink(file, longest) {
   return draw(await createImageBitmap(file), longest);
 }
-async function draw(photo, longest, from = { x: 0, y: 0, width: photo.width, height: photo.height }) {
+// public/pictures.js uses this too.
+async function draw(photo, longest, from = { x: 0, y: 0, width: photo.width, height: photo.height }, largest = 450_000) {
   const by = Math.min(1, longest / Math.max(from.width, from.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(from.width * by);
@@ -76,37 +77,12 @@ async function draw(photo, longest, from = { x: 0, y: 0, width: photo.width, hei
   pen.drawImage(photo, from.x, from.y, from.width, from.height, 0, 0, canvas.width, canvas.height);
   for (const quality of [0.82, 0.6, 0.4]) {
     const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", quality));
-    if (blob && (blob.size < 450_000 || quality === 0.4)) return { blob, shown: canvas.toDataURL("image/jpeg", 0.5) };
+    if (!blob) throw new Error("No photo");
+    if (blob.size <= largest) return { blob, shown: canvas.toDataURL("image/jpeg", 0.5) };
   }
-  throw new Error("No photo");
+  return draw(photo, Math.max(canvas.width, canvas.height) * 0.8, from, largest);
 }
 
-// To read a recipe from a photo, the page is sent whole and as four enlarged, overlapping parts. Without those, small
-// fractions are misread.
-document.addEventListener("change", async (e) => {
-  const input = e.target;
-  if (!("pages" in input.dataset) || !input.files.length) return;
-  const button = input.form.querySelector("button");
-  button.disabled = true;
-  try {
-    if (input.files.length > 2) throw new Error("Choose one or two photos.");
-    const files = new DataTransfer();
-    for (const file of input.files) {
-      const photo = await createImageBitmap(file);
-      const add = async (name, from) => files.items.add(new File([(await draw(photo, 1400, from)).blob], name, { type: "image/jpeg" }));
-      await add("page.jpg");
-      if (Math.max(photo.width, photo.height) <= 1400) continue; // It's already all there
-      const [width, height] = [photo.width * 0.55, photo.height * 0.55];
-      for (const y of [0, photo.height - height]) for (const x of [0, photo.width - width]) await add("part.jpg", { x, y, width, height });
-    }
-    input.files = files.files;
-  } catch (error) {
-    input.value = "";
-    alert(/^Choose/.test(error.message) ? error.message : "This browser can’t read that photo. Try a JPEG or PNG.");
-  } finally {
-    button.disabled = false;
-  }
-});
 document.addEventListener("submit", (e) => {
   const button = e.target.querySelector("[data-busy]");
   if (!button || e.defaultPrevented) return;

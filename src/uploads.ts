@@ -1,6 +1,6 @@
 // Photos you add to a recipe or its steps. public/app.js makes them small before they're sent.
 import { withPhotos } from "./photos.ts";
-import type { Recipe, Step } from "./recipe.ts";
+import { textToSteps, type Recipe, type Step } from "./recipe.ts";
 import { sameText } from "./swaps.ts";
 
 export type Upload = { id: string; type: string; data: string };
@@ -33,8 +33,8 @@ export function toBase64(bytes: Uint8Array): string {
 export const fromBase64 = (data: string): Uint8Array<ArrayBuffer> => (Uint8Array as { fromBase64?: (s: string) => Uint8Array<ArrayBuffer> }).fromBase64?.(data) ?? Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
 /** The photo in one of a form's file inputs, null if none was chosen, or what's wrong with it. */
-async function readPhoto(form: FormData, name: string): Promise<Upload | string | null> {
-  const file = form.get(name);
+const readPhoto = (form: FormData, name: string) => readFile(form.get(name));
+async function readFile(file: File | string | null): Promise<Upload | string | null> {
   if (!file || typeof file === "string" || !file.size) return null;
   if (file.size > LARGEST) return "That photo is too large. Turn on JavaScript, which makes photos smaller as you add them, or choose one under 1.4 MB.";
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -71,7 +71,31 @@ export async function withUploads(recipe: Recipe, form: FormData, saved?: Recipe
     const image = photo ? address(photo) : form.has(`remove_step_photo_${n}`) ? undefined : old;
     before.push({ ...rest, ...(image && { image }) });
   }
-  return { recipe: { ...recipe, image, steps: keepPhotos(recipe.steps, before) }, uploads };
+  const steps = keepPhotos(recipe.steps, before);
+
+  // Pictures cut from the pages a recipe was read from. Each says what it's for: "main", or the step's place as it was read.
+  const uses = form.getAll("page_use").map(String);
+  const read = textToSteps(String(form.get("read_steps") ?? ""));
+  let cover = image;
+  for (const [i, file] of form.getAll("page_photo").slice(0, 30).entries()) {
+    const n = /^\d+$/.test(uses[i] ?? "") ? Number(uses[i]) : -1;
+    if (uses[i] !== "main" && !read[n]) continue;
+    const photo = await readFile(file);
+    if (typeof photo === "string") return photo;
+    if (!photo) continue;
+    if (uses[i] === "main") {
+      if (main) continue; // One you chose yourself wins
+      cover = address(photo);
+    } else {
+      const placed = keepPhotos(recipe.steps, read.map((s, at) => ({ ...s, ...(at === n && { image: address(photo) }) })));
+      const at = placed.findIndex((s) => s.image);
+      // A step you've reworded entirely is still the one in the same place.
+      if (at >= 0) placed.forEach((s, j) => { if (s.image) steps[j] = { ...steps[j], image: s.image }; });
+      else { const j = Math.min(n, steps.length - 1); steps[j] = { ...steps[j], image: address(photo) }; }
+    }
+    uploads.push(photo);
+  }
+  return { recipe: { ...recipe, image: cover, steps }, uploads };
 }
 
 /** What a website now says, with your own photos kept in place of its. */

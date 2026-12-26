@@ -39,7 +39,9 @@ After that, `npm run deploy` publishes changes. For any other Wrangler command t
 
 ## Recipes from photos
 
-A photo of a cookbook page or a recipe card is read by a model on Cloudflare's Workers AI, which [doesn't keep what it's sent or train on it](https://developers.cloudflare.com/workers-ai/platform/data-usage/). It opens in the edit form beside the photo, with a warning to check it, and nothing is saved until you do. The browser also sends enlarged parts of the page, because small fractions are misread without them. The free allowance is enough for hundreds of photos a day.
+Up to six photos of a cookbook's pages or a recipe card are read by a model on Cloudflare's Workers AI, which [doesn't keep what it's sent or train on it](https://developers.cloudflare.com/workers-ai/platform/data-usage/). It opens in the edit form beside the photos, with a warning to check it, and nothing is saved until you do. The browser also sends enlarged parts of the page, because small fractions are misread without them. The free allowance is enough for about two hundred pages a day.
+
+The model also looks for pictures printed on the pages, and guesses which is the finished dish and which goes with a step. A photo of only the dish counts as a page too. `public/pictures.js` cuts them out in the browser, and the edit form has a menu for each, a way to adjust the crop, and a button to cut out one that was missed. Only the pictures you use are saved, with your other photos.
 
 ## Blue Apron
 

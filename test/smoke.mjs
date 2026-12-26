@@ -556,6 +556,21 @@ assert.match(await page$(), /On your shopping list/);
   const res = await go("/add/photo", { form: notPhoto });
   assert.equal(res.status, 422);
   assert.match(await res.text(), /isn’t a photo/);
+
+  // Making it a new version brings the pages along, and only pictures count as pages.
+  const saved = (await go("/new", { form: { title: `Pages ${tag}`, type: "Main", ingredients: "1 cup rice", steps: "Boil the rice." } })).headers.get("location").split("?")[0];
+  const carried = new FormData();
+  const jpeg = "data:image/jpeg;base64,/9j/4AAB";
+  for (const [k, v] of [["photo", "1"], ["text", `# Pages ${tag}\n## Ingredients\n- 1 cup rice\n## Steps\n1. Boil the rice.\n2. Serve it.`], ["page", jpeg], ["page", 'data:text/html,"><script>'], ["found", '[{"page":0,"box":[0,0,500,500],"step":2}]']]) carried.append(k, v);
+  const draft = await (await go(`${saved}/version`, { form: carried })).text();
+  assert.ok(draft.includes(jpeg) && draft.includes("data-cuts=") && draft.includes("/pictures.js"));
+  assert.ok(!draft.includes("data:text/html"));
+  const version = new FormData();
+  for (const [k, v] of Object.entries({ keep: "1", title: `Pages ${tag}`, type: "Main", ingredients: "1 cup rice", steps: "Boil the rice.\nServe it.", read_steps: "Boil the rice.\nServe it." })) version.append(k, v);
+  for (const use of ["main", "1"]) { version.append("page_use", use); version.append("page_photo", new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1])]), "picture.jpg"); }
+  await go(`${saved}/edit`, { form: version });
+  assert.equal(new Set((await (await go(saved)).text()).match(/\/photo\/[0-9a-f]{32}/g)).size, 2);
+  await go(`${saved}/delete`, { form: { a: "1" } });
 }
 assert.match(await (await go("/shopping?by=choose")).text(), new RegExp(`name="size_${path.slice(3)}"(?:(?!</select>)[^])*value="double" selected`));
 await go("/shopping/remove", { form: { id: path.slice(3) } });

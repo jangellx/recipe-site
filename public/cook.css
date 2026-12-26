@@ -81,6 +81,8 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 .tick { stroke: var(--accent); stroke-width: 1.4; }
 .cover .tick { stroke: #1f4e5f; }
 [data-full] { display: none; }
+/* Wherever a page can fill the screen. The bar only has room for it on larger ones. */
+.can-fill .cover-top [data-full] { display: inline-flex; }
 @media (hover: hover) and (pointer: fine), (min-width: 46rem) and (min-height: 34rem) {
   .cooking.stepping { --bar: calc(3.6rem + env(safe-area-inset-bottom)); --edge: 1px; }
   .bar { justify-content: flex-end; }
