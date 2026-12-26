@@ -10,7 +10,7 @@ const go = (path, { form, origin = base, signedIn = true } = {}) => fetch(base +
 });
 
 // Signed out: no page and no write gets through.
-for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/settings", "/r/abc/edit", "/r/abc/cook", "/shopping", "/backup", "/photo/abc"]) {
+for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/settings", "/r/abc/edit", "/r/abc/cook", "/shopping", "/backup", "/photo/abc", "/photo/abc/whole"]) {
   const res = await go(path, { signedIn: false });
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
@@ -402,6 +402,14 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.equal((await got.arrayBuffer()).byteLength, 7);
   assert.equal((await go(main, { signedIn: false })).status, 302);
   assert.equal((await go("/photo/none")).status, 404);
+  // Not cropped, so it's the photo itself. Then one that is keeps what it was cropped from.
+  assert.equal((await go("/photo/none/whole")).status, 404);
+  const uncropped = await go(`${main}/whole`);
+  assert.deepEqual([uncropped.headers.get("x-crop"), (await uncropped.arrayBuffer()).byteLength], ["", 7]);
+  await go(`${to}/edit`, { form: form({ step_photo_0: jpeg, step_photo_0_whole: new Blob([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3, 4, 5, 6])]), step_photo_0_crop: "[100,0,900,1000]" }) });
+  const cropped = await go(`${(await photos()).find((p) => p !== main)}/whole`);
+  assert.deepEqual([cropped.headers.get("x-crop"), cropped.headers.get("content-type"), (await cropped.arrayBuffer()).byteLength], ["[100,0,900,1000]", "image/jpeg", 9]);
+  await go(`${to}/edit`, { form: form({ remove_step_photo_0: "on" }) });
   await go(`${to}/edit`, { form: form({ step_photo_1: jpeg }) });
   assert.equal((await photos()).length, 2, "the first is kept and the step's is added");
   await go(`${to}/edit`, { form: form({ remove_photo: "on" }) });

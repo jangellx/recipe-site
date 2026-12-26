@@ -11,7 +11,7 @@ type Sample = Omit<Recipe, "image" | "source_url" | "steps"> & {
 };
 
 const svg = (table: string, inside: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="${table}"/>${inside}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="${table}"/>${inside}</svg>`;
 const circle = (x: number, y: number, r: number, fill: string) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
 const dots = (places: [number, number][], r: number, fill: string) => places.map(([x, y]) => circle(x, y, r, fill)).join("");
 const leaf = (x: number, y: number, turn: number, fill = "#4f8a3c") => `<ellipse cx="${x}" cy="${y}" rx="46" ry="19" fill="${fill}" transform="rotate(${turn} ${x} ${y})"/>`;

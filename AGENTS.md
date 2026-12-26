@@ -23,6 +23,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/settings.ts` | What the Settings page turns on and off |
 | `src/uploads.ts` | Photos you add yourself |
 | `src/read-photo.ts`, `public/pictures.js` | Reads a recipe from photos, with Workers AI, and cuts out the pictures on the pages |
+| `public/straighten.js`, `public/edges.js` | Flattens a tilted or curved page, and finds a printed picture's edges |
 | `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
 | `src/nutrition.ts`, `src/loseit.ts` | Calories and the rest, and the Lose It! button |
 | `demo/`, `scripts/demo.ts` | The demo: the same site, run by a service worker in the visitor's browser |
@@ -103,6 +104,7 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 
 - `uploads` rows are found by their ID in `recipes` and `versions`. If photos are ever kept anywhere else, `tidyUploads` must look there too, or it will delete them.
 - Go by a file's contents, not the type the browser claims.
+- `whole` and `crop` in `uploads` are only for changing a crop later. They're optional: the browser drops them when a form would pass 5 MB, and `readFile` when a row would pass 2 MB.
 
 ## Reading photos
 
@@ -110,6 +112,8 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - `npm run dev` has no AI, so try changes with `npm run dev:photos`. Use made-up pages, and compare every amount.
 - The free plan allows 10,000 neurons a day for the account. A page with its parts takes about 30, and finding its pictures about 7 more.
 - The model's places for pictures are only near enough, and it often picks the wrong step. Always let them be adjusted. Ask about one page at a time: shown several, it gets the places wrong.
+- Straightening a page that didn't need it is worse than leaving it, so `findShape` gives null unless enough of the text agrees. After changing it, try straight pages, tilted and curved ones, and photos with no text.
+- Too loose a crop is better than too tight, since the rest can't be seen to be missing. `findEdges` leaves room on a side it can't tell.
 - All the photos together must fit in the 5 MB a request may have. `prepare` in `public/pictures.js` has the sizes for six pages; check them against a dense, dim page before making them smaller.
 
 ## HomeView

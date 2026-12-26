@@ -65,6 +65,21 @@ test("pictures cut from the pages go where they were put", async () => {
   assert.deepEqual([version.recipe.image, version.recipe.steps[0].image, Boolean(version.recipe.steps[2].image)], [mine, mine, true]);
 });
 
+test("a cropped photo keeps what it was cropped from, if that's sound and fits", async () => {
+  const r = recipe("", [{ text: "Stir." }]);
+  const cropped = async (whole: Blob, crop: string) => (await good(r, form({ photo: new Blob([JPEG]), photo_whole: whole, photo_crop: crop }))).uploads[0];
+  const one = await cropped(new Blob([JPEG]), "[10,0,900,1000]");
+  assert.equal(one.crop, "[10,0,900,1000]");
+  assert.ok(one.whole);
+  for (const crop of ["", "[900,0,10,1000]", "[0,0,2000,1000]", "<script>", "[1,2,3]"]) assert.equal((await cropped(new Blob([JPEG]), crop)).crop, undefined, crop);
+  assert.equal((await cropped(new Blob(["<html>"]), "[0,0,500,500]")).whole, undefined);
+  assert.equal((await cropped(new Blob([JPEG, new Uint8Array(1_400_000)]), "[0,0,500,500]")).whole, undefined, "the photo itself is still saved");
+
+  const cuts = form({ read_steps: "Stir." });
+  for (const use of ["main", "0"]) for (const [k, v] of [["page_use", use], ["page_photo", new Blob([JPEG])], ["page_whole", use === "0" ? new Blob([JPEG]) : new Blob([])], ["page_crop", "[0,0,500,500]"]] as const) cuts.append(k, v as string);
+  assert.deepEqual((await good(r, cuts)).uploads.map((u) => u.crop), [undefined, "[0,0,500,500]"]);
+});
+
 test("refuses what isn't a photo, or is too large", async () => {
   const r = recipe("", [{ text: "Stir." }]);
   assert.match(String(await withUploads(r, form({ photo: new Blob(["<html>"], { type: "image/jpeg" }) }))), /isn’t a photo/);

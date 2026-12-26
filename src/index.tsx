@@ -16,7 +16,7 @@ import { findPictures, readPhotos } from "./read-photo";
 import { changesFor, withChanges, type SavedChange } from "./changes";
 import { lastSizeQuery, readSettings, saveLastSize, saveSetting, saveSettings, settingsQuery } from "./settings";
 import { shoppingList } from "./shopping";
-import { fromBase64, ownPhotosFirst, saveUploads, tidyUploads, withUploads } from "./uploads";
+import { fromBase64, imageType, ownPhotosFirst, saveUploads, tidyUploads, withUploads } from "./uploads";
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
 import { chooseVariant, withVariants, type Offered } from "./variants";
 import { localDate } from "./weeks";
@@ -251,6 +251,14 @@ app.get("/photo/:id", async (c) => {
   const photo = await c.env.DB.prepare("SELECT type, data FROM uploads WHERE id = ?").bind(c.req.param("id")).first<{ type: string; data: string }>();
   if (!photo) return c.notFound();
   return c.body(fromBase64(photo.data), 200, { "Content-Type": photo.type, "Cache-Control": "private, max-age=31536000, immutable" });
+});
+
+/** What a photo was cropped from, or the photo itself if it wasn't, for public/pictures.js to crop again. */
+app.get("/photo/:id/whole", async (c) => {
+  const photo = await c.env.DB.prepare("SELECT type, coalesce(whole, data) AS data, crop FROM uploads WHERE id = ?").bind(c.req.param("id")).first<{ type: string; data: string; crop: string | null }>();
+  if (!photo) return c.notFound();
+  const bytes = fromBase64(photo.data);
+  return c.body(bytes, 200, { "Content-Type": imageType(bytes) || photo.type, "X-Crop": photo.crop ?? "", "Cache-Control": "private, max-age=31536000, immutable" });
 });
 
 const overwrite = (c: Context<App>, id: string, r: Recipe) =>

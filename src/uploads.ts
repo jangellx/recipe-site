@@ -3,7 +3,8 @@ import { withPhotos } from "./photos.ts";
 import { textToSteps, type Recipe, type Step } from "./recipe.ts";
 import { sameText } from "./swaps.ts";
 
-export type Upload = { id: string; type: string; data: string };
+/** `whole` is what a cropped photo was cut from, and `crop` its edges there: top, left, bottom and right, in thousandths. */
+export type Upload = { id: string; type: string; data: string; whole?: string; crop?: string };
 
 // D1 holds 2 MB in a row, and base64 takes a third more than the photo.
 const LARGEST = 1_400_000;
@@ -33,14 +34,26 @@ export function toBase64(bytes: Uint8Array): string {
 export const fromBase64 = (data: string): Uint8Array<ArrayBuffer> => (Uint8Array as { fromBase64?: (s: string) => Uint8Array<ArrayBuffer> }).fromBase64?.(data) ?? Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 
 /** The photo in one of a form's file inputs, null if none was chosen, or what's wrong with it. */
-const readPhoto = (form: FormData, name: string) => readFile(form.get(name));
-async function readFile(file: File | string | null): Promise<Upload | string | null> {
+const readPhoto = (form: FormData, name: string) => readFile(form.get(name), form.get(`${name}_whole`), form.get(`${name}_crop`));
+async function readFile(file: File | string | null, whole: File | string | null = null, crop: File | string | null = null): Promise<Upload | string | null> {
   if (!file || typeof file === "string" || !file.size) return null;
   if (file.size > LARGEST) return "That photo is too large. Turn on JavaScript, which makes photos smaller as you add them, or choose one under 1.4 MB.";
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = imageType(bytes);
   if (!type) return "That file isn’t a photo this site can show. Use a JPEG, PNG or WebP.";
-  return { id: crypto.randomUUID().replaceAll("-", ""), type, data: toBase64(bytes) };
+  const upload: Upload = { id: crypto.randomUUID().replaceAll("-", ""), type, data: toBase64(bytes) };
+  // Both have to fit in the row. The surroundings are only for changing the crop later, so they're what's left out.
+  if (whole && typeof whole !== "string" && whole.size && file.size + whole.size <= LARGEST && typeof crop === "string" && isCrop(crop)) {
+    const around = new Uint8Array(await whole.arrayBuffer());
+    if (imageType(around)) Object.assign(upload, { whole: toBase64(around), crop });
+  }
+  return upload;
+}
+
+function isCrop(text: string): boolean {
+  if (!/^\[\d+(,\d+){3}\]$/.test(text)) return false;
+  const [top, left, bottom, right] = JSON.parse(text);
+  return top < bottom && left < right && bottom <= 1000 && right <= 1000;
 }
 
 /** Steps with the photos they had. One you didn't change goes by its place, so two alike don't share a photo. */
@@ -76,11 +89,13 @@ export async function withUploads(recipe: Recipe, form: FormData, saved?: Recipe
   // Pictures cut from the pages a recipe was read from. Each says what it's for: "main", or the step's place as it was read.
   const uses = form.getAll("page_use").map(String);
   const read = textToSteps(String(form.get("read_steps") ?? ""));
+  const wholes = form.getAll("page_whole");
+  const crops = form.getAll("page_crop");
   let cover = image;
   for (const [i, file] of form.getAll("page_photo").slice(0, 30).entries()) {
     const n = /^\d+$/.test(uses[i] ?? "") ? Number(uses[i]) : -1;
     if (uses[i] !== "main" && !read[n]) continue;
-    const photo = await readFile(file);
+    const photo = await readFile(file, wholes[i], crops[i]);
     if (typeof photo === "string") return photo;
     if (!photo) continue;
     if (uses[i] === "main") {
@@ -105,7 +120,7 @@ export function ownPhotosFirst(recipe: Recipe, saved: Recipe): Recipe {
 }
 
 export const saveUploads = (db: D1Database, uploads: Upload[], at: number) =>
-  uploads.map((u) => db.prepare("INSERT INTO uploads (id, type, data, created_at) VALUES (?, ?, ?, ?)").bind(u.id, u.type, u.data, at));
+  uploads.map((u) => db.prepare("INSERT INTO uploads (id, type, data, whole, crop, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(u.id, u.type, u.data, u.whole ?? null, u.crop ?? null, at));
 
 /** Deletes photos no recipe shows any more, nor any earlier version. */
 export const tidyUploads = (db: D1Database) => db.prepare(

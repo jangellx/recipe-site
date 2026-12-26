@@ -41,7 +41,9 @@ After that, `npm run deploy` publishes changes. For any other Wrangler command t
 
 Up to six photos of a cookbook's pages or a recipe card are read by a model on Cloudflare's Workers AI, which [doesn't keep what it's sent or train on it](https://developers.cloudflare.com/workers-ai/platform/data-usage/). It opens in the edit form beside the photos, with a warning to check it, and nothing is saved until you do. The browser also sends enlarged parts of the page, because small fractions are misread without them. The free allowance is enough for about two hundred pages a day.
 
-The model also looks for pictures printed on the pages, and guesses which is the finished dish and which goes with a step. A photo of only the dish counts as a page too. `public/pictures.js` cuts them out in the browser, and the edit form has a menu for each, a way to adjust the crop, and a button to cut out one that was missed. Only the pictures you use are saved, with your other photos.
+Before that, `public/straighten.js` flattens pages that were photographed at an angle, or that curve into the book's spine. It goes by how the lines of text slope, all in the browser, and leaves a photo alone when it can't tell. Each page has a button to set its corners and curve yourself, or to go back to the photo as taken.
+
+The model also looks for pictures printed on the pages, and guesses which is the finished dish and which goes with a step. A photo of only the dish counts as a page too. `public/edges.js` finds each one's exact edges near the place the model gave, or leaves a little room when they aren't clear. `public/pictures.js` cuts them out in the browser, and the edit form has a menu for each, a way to adjust the crop, and a button to cut out one that was missed. Only the pictures you use are saved, with your other photos.
 
 ## Blue Apron
 
@@ -89,7 +91,7 @@ Tap a dotted amount, in the ingredients or the steps, to switch it between volum
 
 A recipe with no photo shows a drawing for its kind of meal (`src/meal-picture.tsx`). Tap it to add one.
 
-The edit form takes a photo for a recipe, and for each step once it's saved. The browser makes them small first, which also drops where they were taken. They're kept in the `uploads` table and shown only to you, at `/photo/<id>`. `src/uploads.ts` deletes one when no recipe or earlier version shows it, and updating a recipe from its website leaves yours in place. HomeView gets their addresses, but may not show them, since they need a session.
+The edit form takes a photo for a recipe, and for each step once it's saved. The browser makes them small first, which also drops where they were taken. The Crop button beside each trims it. A cropped photo is kept along with some of what was around it, so you can widen the crop later. They're kept in the `uploads` table and shown only to you, at `/photo/<id>`. `src/uploads.ts` deletes one when no recipe or earlier version shows it, and updating a recipe from its website leaves yours in place. HomeView gets their addresses, but may not show them, since they need a session.
 
 ## Step photos
 

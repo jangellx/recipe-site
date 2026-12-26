@@ -263,7 +263,7 @@ export function LibraryPage(p: {
 }
 
 const NOTICES: Record<string, string> = {
-  photo: "Photo added.",
+  photo: "Photo added. To crop it, choose Edit.",
   changed: "Changed. The recipe itself is as it was.",
   "change-saved": "Saved to the recipe. The old one is kept as an earlier version.",
   "change-undone": "Back to what the recipe says.",
@@ -621,11 +621,12 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
   );
 }
 
-/** Chooses a photo to add. public/app.js makes it smaller and shows it. */
+/** Chooses a photo to add. public/app.js makes it smaller and shows it, and public/pictures.js crops it. */
 const PhotoInput = ({ name, label, image }: { name: string; label: string; image?: string }) => (
   <div class="photo">
     <img src={image || undefined} alt="" hidden={!image} />
     <label>{label}<input type="file" name={name} accept="image/jpeg,image/png,image/webp" data-photo /></label>
+    <button type="button" class="plain" data-crop={isUpload(image) ? "saved" : ""} hidden>Crop</button>
     {isUpload(image) && <label class="check"><input type="checkbox" name={`remove_${name}`} /> Remove</label>}
   </div>
 );
@@ -647,7 +648,7 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
     <label>{p.label}<input name={p.name} type={p.type ?? "text"} min={p.type === "number" ? "0" : undefined} required={p.required} value={r ? String(r[p.name] ?? "") : ""} /></label>
   );
   return (
-    <Layout title={recipe ? `${draft ? "New version of" : "Edit"} ${recipe.title}` : "New recipe"} head={photo?.pages.length ? <script type="module" src="/pictures.js"></script> : undefined}>
+    <Layout title={recipe ? `${draft ? "New version of" : "Edit"} ${recipe.title}` : "New recipe"} head={<script type="module" src="/pictures.js"></script>}>
       <h1>{recipe ? (draft ? `New version of ${recipe.title}` : "Edit recipe") : "New recipe"}</h1>
       {missing && (missing.length > 0 || !photo) && (
         <p class="notice" role="status">
@@ -719,7 +720,7 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
           <button class="danger">Delete recipe</button>
         </form>
       )}
-      {photo && photo.pages.length > 0 && <Cutter />}
+      <Cutter />
     </Layout>
   );
 }
@@ -731,7 +732,7 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
 const PagePictures = ({ steps, found = [], keep }: { steps: Step[]; found?: Picture[]; keep: boolean }) => (
   <section class="cuts" data-cuts={JSON.stringify(found)} data-keep={keep ? "" : undefined} aria-labelledby="cuts" hidden>
     <h2 id="cuts">Pictures on the {found.length ? "pages" : "page"}</h2>
-    <p class="tip">{found.length ? "Check where each one goes, and adjust any that’s cut in the wrong place." : "None were found, but you can cut one out yourself."}</p>
+    <p class="tip">{found.length ? "Check where each one goes. Adjust any that’s cut too tightly, or not tightly enough." : "None were found, but you can cut one out yourself."}</p>
     <input type="hidden" name="read_steps" value={stepsToText(steps)} />
     <div class="cut-list"></div>
     <template>
@@ -741,26 +742,46 @@ const PagePictures = ({ steps, found = [], keep }: { steps: Step[]; found?: Pict
           <label>Use for<select><option value="">Nothing</option><option value="main">The recipe’s photo</option>{steps.map((s, n) => <option value={String(n)}>{stepLabel(s, n)}</option>)}</select></label>
           <button type="button" class="plain" data-adjust>Adjust</button>
         </div>
-        <input type="file" hidden />
+        <input type="file" data-cut hidden />
+        <input type="file" data-whole hidden />
+        <input type="hidden" data-edges />
       </div>
     </template>
     <p><button type="button" class="plain" data-cut-more>Cut Out Another Picture</button></p>
   </section>
 );
 
-/** Chooses the part of a page to use. */
+/** Chooses the part of a page, or of a photo, to use. */
 const Cutter = () => (
-  <dialog class="cutter" aria-label="Choose the part of the page to use">
-    <div class="cut-page">
-      <img alt="The page" draggable="false" />
+  <dialog class="cutter" data-cutter aria-label="Choose the part to use">
+    <div class="cut-page"><div>
+      <img alt="The whole photo" draggable="false" />
       <div class="cut-box">
         {["Top left", "Top right", "Bottom left", "Bottom right"].map((name) => <button type="button" data-corner={name.toLowerCase()} aria-label={`${name} corner. Move it with the arrow keys.`}></button>)}
       </div>
-    </div>
+    </div></div>
     <div class="cut-buttons">
       <button type="button" class="plain" data-cancel>Cancel</button>
       <span data-pages><button type="button" class="plain round" data-turn="-1" aria-label="Previous page">‹</button><span role="status"></span><button type="button" class="plain round" data-turn="1" aria-label="Next page">›</button></span>
       <button type="button" data-use autofocus>Use This</button>
+    </div>
+  </dialog>
+);
+
+const BENDS = ["Top left corner", "Top right corner", "Bottom right corner", "Bottom left corner", "Middle of the top edge", "Middle of the bottom edge"];
+/** Shows where a page is in a photo, for public/pictures.js to flatten it. */
+const Straightener = () => (
+  <dialog class="cutter" data-straightener aria-label="Straighten the page">
+    <p class="tip">Drag the corners to the page’s corners, or line them up with its text. If the page curves, drag the middle dots until the lines follow it.</p>
+    <div class="bend-page">
+      <img alt="Your photo" draggable="false" />
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><path class="under" /><path /></svg>
+      {BENDS.map((name, n) => <button type="button" data-point={n} aria-label={`${name}. Move it with the arrow keys.`}></button>)}
+    </div>
+    <div class="cut-buttons">
+      <button type="button" class="plain" data-cancel>Cancel</button>
+      <button type="button" class="plain" data-reset>As Taken</button>
+      <button type="button" data-use autofocus>Straighten</button>
     </div>
   </dialog>
 );
@@ -799,8 +820,9 @@ export const AddPage = ({ origin, by = "", address, error }: { origin: string; b
       <label>A cookbook page, a recipe card or a screenshot<small>One recipe at a time, on up to {MOST_PAGES} photos. If it runs over several pages, add them in order, all at once or one by one.</small><input type="file" name="pages" accept="image/jpeg,image/png,image/webp" multiple required data-pages={MOST_PAGES} /></label>
       <ol class="page-list" hidden></ol>
       <p class="actions"><button data-busy="Reading… up to a minute">Read recipe</button></p>
-      <p class="tip">Cloudflare’s AI reads it. You check the result against the photos before anything is saved. Pictures printed on the pages can be used for the recipe and its steps.</p>
+      <p class="tip">Cloudflare’s AI reads it. You check the result against the photos before anything is saved. Pages that were tilted or curved are straightened first. Pictures printed on them can be used for the recipe and its steps.</p>
     </form>
+    <Straightener />
     </section>}
     {by === "bookmark" && <div class="bookmark-help">
     <section class="real-site">
