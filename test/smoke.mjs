@@ -354,7 +354,7 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.doesNotMatch(await (await go(`${to}/cook`)).text(), /data-finish/);
   assert.equal((await go("/r/nothere/cook")).status, 404);
   // Another recipe to cook: the shopping list's come first, at the size chosen there.
-  assert.match(cook, /data-tabs[^>]*hidden[^]*href="\/cook" data-another[^]*id="another"[^]*class="pick"/);
+  assert.match(cook, /data-tabs[^]*data-dismiss[^]*href="\/cook" data-another[^]*id="another"[^]*class="pick"/);
   await go("/shopping/add", { form: { id: to.slice(3), size: "half" } });
   const pick = await (await go("/cook")).text();
   assert.match(pick, new RegExp(`href="${to}/cook\\?size=half"[^]*?Cook ${tag}[^]*?On your shopping list`));

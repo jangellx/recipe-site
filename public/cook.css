@@ -1,7 +1,7 @@
 /* The Cook page, opening on the photo. Made for HomeView's 448 x 364 points, and larger below for everything else. Slides are swiped by scrolling. */
 html, body { height: 100%; }
 /* The bar at the bottom is only there for timers, or with room to spare. HomeView's rounded screen cuts into its corners. */
-body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --tabs: 0px; --top: 3.95rem; --foot: calc(var(--timer) + var(--bar)); height: 100dvh; overflow: hidden; }
+body.cooking { --tint: #4b5f66; --timer: 0rem; --bar: 0rem; --edge: 0px; --tabs: 0px; --top: 3.95rem; --foot: calc(var(--timer) + var(--bar)); height: 100dvh; overflow: hidden; }
 .cooking.timing { --bar: calc(3.6rem + env(safe-area-inset-bottom)); --edge: 1px; }
 .cooking:not(.stepping, .timing) .foot { visibility: hidden; }
 .cooking:has(.timer:not([hidden])) { --timer: 3.8rem; }
@@ -44,6 +44,14 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --tabs: 0px; --top: 3.95
 .cover-buttons svg { width: 1.5rem; height: 1.5rem; flex: none; }
 .cover button, .cover .button { background: rgb(255 255 255 / .24); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / .3); color: #fff; }
 .cover-top > button, .cover-top > .button { background: rgb(0 0 0 / .42); }
+/* Timers take some of a short screen. The words and buttons need the rest, so the top ones go over the photo. */
+@media (max-height: 26rem) {
+  .timing .cover { justify-content: flex-end; }
+  .timing .cover-top { position: absolute; inset: 0 0 auto; z-index: 1; }
+  .timing .cover-text { padding-top: 1rem; padding-bottom: .8rem; }
+  .timing .cover h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .timing .cover-text p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .round { width: 2.75rem; padding: 0; border-radius: 50%; }
 .round svg { width: 1.5rem; height: 1.5rem; }
 .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
@@ -55,23 +63,45 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --tabs: 0px; --top: 3.95
 .time { display: inline; min-height: 0; padding: .05rem .7rem; background: var(--panel); color: var(--accent); font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: .2em; }
 .time.running { background: var(--mark); color: #2b2205; text-decoration: none; }
 /*
- * Each recipe has a color for its tab and its timers, dark enough for white words. The colors only show when there are
+ * Each recipe has a color for its tab and its timers, dark enough for white words. A timer from before there were
+ * colors keeps the gray above. The colors only show when there are
  * tabs to match them to. HomeView's rounded screen cuts into the corners, so the tabs stay out of those.
  */
 .tint-0 { --tint: #2b69a8; } .tint-1 { --tint: #b34d14; } .tint-2 { --tint: #2f7a43; }
 .tint-3 { --tint: #7a4aa5; } .tint-4 { --tint: #80660c; } .tint-5 { --tint: #b0356b; }
 .cooking.several { --tabs: calc(2.7rem + env(safe-area-inset-left)); }
 .several .slide:not(.cover) { padding-left: .8rem; }
-.dishes { position: fixed; inset: 0 auto var(--foot) 0; z-index: 1; width: var(--tabs); display: flex; flex-direction: column; gap: .35rem; overflow-y: auto; scrollbar-width: none; padding: max(1.3rem, env(safe-area-inset-top)) .2rem 1.3rem calc(.25rem + env(safe-area-inset-left)); background: var(--page); }
+.dishes { position: fixed; inset: 0 auto var(--foot) 0; z-index: 2; width: calc(2.7rem + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: .35rem; overflow-y: auto; scrollbar-width: none; padding: max(1.3rem, env(safe-area-inset-top)) .2rem 1.3rem calc(.25rem + env(safe-area-inset-left)); background: var(--page); }
 .dishes > * { flex: 1 0 3.2rem; max-height: 9rem; min-height: 0; padding: .4rem 0; display: flex; align-items: center; justify-content: center; border-radius: .7rem; }
-.dishes button { background: color-mix(in srgb, var(--tint) 24%, var(--page)); color: var(--text); overflow: hidden; }
+.dishes [data-tab] { background: color-mix(in srgb, var(--tint) 24%, var(--page)); color: var(--text); overflow: hidden; }
 .dishes [aria-current] { background: var(--tint); color: #fff; }
 .dishes span { max-height: 100%; writing-mode: vertical-rl; rotate: 180deg; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; line-height: 1.3; }
 .dishes a { flex: 0 0 2.75rem; color: var(--accent); border: 1px solid var(--line); }
+.dishes [data-dismiss], .picking .dishes [data-another] { display: none; }
+.picking .dishes [data-dismiss] { display: flex; flex: 0 0 2.75rem; width: 2.75rem; border-radius: 50%; }
+/*
+ * Choosing another recipe: the tabs cross to the right, and the list fills what's left, above the timers. With one
+ * recipe the tabs wait off the left side.
+ */
+body:not(.several, .picking) .dishes { visibility: hidden; translate: -100%; }
+.picking .dishes { width: calc(3.2rem + env(safe-area-inset-right)); translate: calc(100vw - 100%); padding-left: .2rem; padding-right: calc(.25rem + env(safe-area-inset-right)); }
+.browse { position: fixed; inset: 0 calc(3.2rem + env(safe-area-inset-right)) var(--foot) 0; z-index: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 .8rem 1rem max(1.1rem, env(safe-area-inset-left)); border-right: 1px solid var(--line); background: var(--page); outline: none; }
+body:not(.picking) .browse { visibility: hidden; translate: -100%; }
+.browse-top { position: sticky; top: 0; z-index: 1; padding: max(.7rem, env(safe-area-inset-top)) 0 .6rem; background: var(--page); }
+.browse input { width: 100%; }
+.browse .pick { margin: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+/* The bar's other buttons are for the recipe behind. */
+.picking .bar > :not(.chips, [data-sound]) { display: none; }
+.picking:not(.timing) .foot { visibility: hidden; }
+.picking:not(.timing) :is(.browse, .dishes) { bottom: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .dishes, .browse { transition: translate .3s cubic-bezier(.2, .8, .2, 1), visibility .3s; }
+  /* Showing at once, so the list can take the keyboard's focus. */
+  .picking :is(.dishes, .browse) { transition-property: translate; }
+}
 .dishes svg, .cover-top svg, .panel p svg { width: 1.4rem; height: 1.4rem; flex: none; }
 .several :is(.cover-top, #ingredients) [data-another] { display: none; }
 .cover-top [data-another], .panel [data-another] { gap: .4rem; }
-#another input { width: 100%; }
 .foot { position: fixed; inset: auto 0 0; background: var(--page); }
 .bar { height: var(--bar); display: flex; align-items: center; gap: .6rem; padding: 0 max(1.8rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(1.8rem, env(safe-area-inset-left)); border-top: var(--edge) solid var(--line); }
 .bar > .button, .bar > button { flex: none; padding: .4rem .9rem; }
@@ -86,14 +116,14 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --tabs: 0px; --top: 3.95
 @media (prefers-reduced-motion: no-preference) {
   .calling :is(.chip, .timer).ringing { animation: glow 1.6s ease-in-out infinite alternate; }
 }
-.several .chip { background: color-mix(in srgb, var(--tint) 24%, var(--page)); }
-.several .timer:not(.ringing) { background: color-mix(in srgb, var(--tint) 24%, var(--page)); }
-.several .timer:not(.ringing) small { color: inherit; }
-.several .time.running, .several :is(.chip, .timer, .dishes button).ringing { background: var(--tint); color: #fff; }
-.several .timer > button:not(:first-child) { border-color: transparent; background: var(--page); color: var(--text); }
+:is(.several, .picking) .chip { background: color-mix(in srgb, var(--tint) 24%, var(--page)); }
+:is(.several, .picking) .timer:not(.ringing) { background: color-mix(in srgb, var(--tint) 24%, var(--page)); }
+:is(.several, .picking) .timer:not(.ringing) small { color: inherit; }
+:is(.several, .picking) .time.running, :is(.several, .picking) :is(.chip, .timer, .dishes button).ringing { background: var(--tint); color: #fff; }
+:is(.several, .picking) .timer > button:not(:first-child) { border-color: transparent; background: var(--page); color: var(--text); }
 .dishes .ringing { box-shadow: inset 0 0 0 3px var(--mark); }
 @media (prefers-reduced-motion: no-preference) {
-  .several.calling :is(.chip, .timer, .dishes button).ringing { animation: call 1.1s ease-in-out infinite alternate; }
+  :is(.several, .picking).calling :is(.chip, .timer, .dishes button).ringing { animation: call 1.1s ease-in-out infinite alternate; }
 }
 /* The words change at once: halfway between, they could not be read. */
 @keyframes call { 35% { color: #fff; } 36% { color: #16272d; } to { background: color-mix(in srgb, var(--tint) 18%, #fff); color: #16272d; } }

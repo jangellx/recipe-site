@@ -435,7 +435,8 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
         ))}
       </div>
       {/* A tab for each recipe, once there's more than one. public/cook.js adds them. */}
-      <nav class="dishes" data-tabs aria-label="Recipes you’re cooking" hidden>
+      <nav class="dishes" data-tabs aria-label="Recipes you’re cooking">
+        <button type="button" class="plain round" data-dismiss aria-label="Close without picking" title="Close without picking"><Cross /></button>
         <a href="/cook" data-another aria-label="Another recipe" title="Another recipe"><Plus /></a>
       </nav>
       <div class="foot">
@@ -467,15 +468,12 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
         <ul class="checklist">{r.ingredients.map((i) => <li><label><input type="checkbox" data-check={plainAmounts(onlyNew(i))} /><span><Changed text={i} /></span></label></li>)}</ul>
         <p><a class="button plain" href="/cook" data-another><Plus />Another Recipe</a></p>
       </div>
-      <div id="another" class="panel" popover="auto">
-        <div class="slide-top">
-          <button type="button" class="plain round" popovertarget="another" popovertargetaction="hide" aria-label="Close" title="Close"><Cross /></button>
-          <h2>Another Recipe</h2>
-        </div>
-        <input type="search" placeholder="Name" aria-label="Search recipes" autocomplete="off" />
+      {/* Not a popover: the tabs and timers beside it still work. */}
+      <section id="another" class="browse" aria-label="Another recipe" tabindex={-1}>
+        <div class="browse-top"><input type="search" placeholder="Find another recipe" aria-label="Search recipes" autocomplete="off" /></div>
         <ul class="pick"></ul>
         <p data-none hidden>No recipes match.</p>
-      </div>
+      </section>
     </Layout>
   );
 }

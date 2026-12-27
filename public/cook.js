@@ -49,7 +49,7 @@ document.addEventListener("click", (e) => {
   goTo(place.slide + Number(by.dataset.go));
 });
 document.addEventListener("keydown", (e) => {
-  if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || e.target.matches("[type=search]")) return;
+  if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || picking() || e.target.matches("[type=search]")) return;
   e.preventDefault();
   goTo(place.slide + (e.key === "ArrowRight" ? 1 : -1));
 });
@@ -137,9 +137,8 @@ const tinted = (el, tint) => {
 };
 function showTabs() {
   document.body.classList.toggle("several", tabs.length > 1);
-  tabBar.hidden = tabs.length < 2;
   for (const b of tabBar.querySelectorAll("[data-tab]")) b.remove();
-  tabBar.prepend(...tabs.map((t) => {
+  tabBar.querySelector("[data-dismiss]").after(...tabs.map((t) => {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.dataset.tab = t.page;
@@ -227,6 +226,27 @@ function narrow() {
   picker.querySelector("[data-none]").hidden = any;
 }
 search.addEventListener("input", narrow);
+// The list takes the page's place, with the tabs moved to its other side and the timers still below.
+const picking = () => document.body.classList.contains("picking");
+function browse(on) {
+  if (on === picking()) return;
+  document.body.classList.toggle("picking", on);
+  slides.inert = on;
+  if (on) picker.focus({ preventScroll: true });
+  else if (picker.contains(document.activeElement)) document.activeElement.blur(); // Puts the keyboard away
+  tick();
+}
+/** Opens a recipe, and closes the list once it's there. */
+async function open(to) {
+  const there = await change(to);
+  if (there) browse(false);
+  return there;
+}
+function dismiss() {
+  turn++; // Drops a recipe that's still on its way
+  browse(false);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && picking()) dismiss(); });
 async function pickAnother(href) {
   try {
     const res = await fetch(href);
@@ -238,13 +258,14 @@ async function pickAnother(href) {
   }
   search.value = "";
   narrow();
-  picker.showPopover();
   picker.scrollTop = 0;
+  browse(true);
 }
 document.addEventListener("click", (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey) return;
   const tab = e.target.closest("[data-tab]");
-  if (tab) return change(tab.dataset.tab);
+  if (tab) return open(tab.dataset.tab);
+  if (e.target.closest("[data-dismiss]")) return dismiss();
   const link = e.target.closest("a");
   if (!link) return;
   if (link.matches("[data-another]")) {
@@ -253,8 +274,7 @@ document.addEventListener("click", (e) => {
     pickAnother(link.href);
   } else if (link.closest(".pick")) {
     e.preventDefault();
-    picker.hidePopover();
-    change(link.pathname + link.search);
+    open(link.pathname + link.search);
   } else if (link.matches("[data-leave]")) {
     if (tabs.length < 2) return leave();
     e.preventDefault();
@@ -389,9 +409,9 @@ function tick() {
     chip.firstChild.textContent = t.name;
     chip.lastChild.textContent = left(t) > 0 ? toGo(t) : `+${since(t)}`;
   });
-  // A tab calls for its finished timer too, unless it's the one you're on.
+  // A tab calls for its finished timer too, unless its recipe is the one showing.
   for (const tab of tabBar.querySelectorAll("[data-tab]")) {
-    tab.classList.toggle("ringing", !tab.hasAttribute("aria-current") && ringing.some((t) => path(t.page) === path(tab.dataset.tab)));
+    tab.classList.toggle("ringing", (picking() || !tab.hasAttribute("aria-current")) && ringing.some((t) => path(t.page) === path(tab.dataset.tab)));
   }
   const running = new Set(timers.filter((t) => t.page === page).map((t) => all[t.slide]?.querySelectorAll("[data-seconds]")[t.nth]));
   for (const b of slides.querySelectorAll("[data-seconds]")) b.classList.toggle("running", running.has(b));
@@ -451,8 +471,8 @@ document.addEventListener("click", (e) => {
     chosen = "";
     saveTimers();
   } else if (e.target.closest("[data-step]")) {
-    if (t.page === page) goTo(t.slide);
-    else change(t.page).then((there) => { if (there) goTo(t.slide, false); });
+    if (t.page === page && !picking()) goTo(t.slide);
+    else open(t.page).then((there) => { if (there) goTo(t.slide, false); });
   }
 });
 // Another recipe's Cook page may be open too.
