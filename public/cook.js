@@ -182,7 +182,7 @@ function start(button) {
   const name = JSON.parse(step.dataset.foods ?? "[]")[nth] ?? step.dataset.name;
   const said = button.textContent;
   const same = timers.find((t) => t.page === page && t.slide === slide && t.nth === nth);
-  if (!same) timers.push({ id: String(Date.now()) + Math.random(), end: Date.now() + seconds * 1000, page, slide, nth, said, name, title: document.title });
+  if (!same) timers.push({ id: String(Date.now()) + Math.random(), end: Date.now() + seconds * 1000, seconds: Number(seconds), page, slide, nth, said, name, title: document.title });
   chosen = same?.id ?? "";
   saveTimers();
 }
@@ -221,6 +221,7 @@ function tick() {
     ];
     if (panel.querySelector("strong").textContent !== text) panel.querySelector("strong").textContent = text;
     if (panel.querySelector("small").textContent !== detail) panel.querySelector("small").textContent = detail;
+    panel.querySelector("[data-again]").hidden = !over || !shown.seconds;
     panel.querySelector("[data-stop]").textContent = over ? "Stop" : "Cancel";
   }
   soundButton.hidden = !timers.length || canSound() || !window.AudioContext || Date.now() - asked < 1500;
@@ -249,6 +250,11 @@ document.addEventListener("click", (e) => {
   if (!t) return;
   if (e.target.closest("[data-stop]")) {
     timers = timers.filter((o) => o !== t);
+    chosen = "";
+    saveTimers();
+  } else if (e.target.closest("[data-again]")) {
+    // The whole time again, for the other side.
+    t.end = Date.now() + t.seconds * 1000;
     chosen = "";
     saveTimers();
   } else if (e.target.closest("[data-more]")) {

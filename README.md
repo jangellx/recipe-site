@@ -105,7 +105,7 @@ A step's photo fills the screen when it's tapped. The button on it puts photos a
 
 On a large screen everything grows, to be read from a few feet away, and a computer gets arrows in place of swipes. On a small one, swiping up makes Safari put its address bar away. The last step has a button to count the recipe as cooked, except on HomeView, which counts by itself.
 
-Times in the steps (`src/times.ts`) are buttons that start a timer. Apple's cooking view starts the system's timers from inside Safari, and no link is known to do that for a web page, so these are the page's own. Each is saved with the time it ends, so it's still right after you leave and come back, but it can only ring while the page is open. A finished one chimes softly and its bar pulses, often for the first minute, then now and then, for five minutes. It counts up from when it ended. Browsers keep a page silent until it's tapped, so when that's the case there's a Turn On Sound button.
+Times in the steps (`src/times.ts`) are buttons that start a timer. Apple's cooking view starts the system's timers from inside Safari, and no link is known to do that for a web page, so these are the page's own. Each is saved with the time it ends, so it's still right after you leave and come back, but it can only ring while the page is open. A finished one chimes softly and its bar pulses, often for the first minute, then now and then, for five minutes. It counts up from when it ended, and Restart runs the same time again, for the other side. Browsers keep a page silent until it's tapped, so when that's the case there's a Turn On Sound button.
 
 ## Nutrition
 

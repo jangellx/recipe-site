@@ -435,6 +435,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
         <div class="timer" data-timer hidden>
           <button type="button" data-step><strong></strong><small></small></button>
           <button type="button" class="plain" data-more>+1 min</button>
+          <button type="button" class="plain" data-again hidden>Restart</button>
           <button type="button" data-stop>Stop</button>
         </div>
         <div class="bar">

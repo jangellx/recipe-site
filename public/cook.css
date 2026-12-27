@@ -76,6 +76,7 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 .timer strong { font-variant-numeric: tabular-nums; }
 .timer.ringing small { color: inherit; }
 .timer > button { flex: none; padding: .4rem .9rem; }
+@media (max-width: 27rem) { .timer { gap: .35rem; } .timer > button:not(:first-child) { padding: .4rem .6rem; } }
 .panel { position: fixed; inset: 0 0 0 auto; z-index: 1; box-shadow: 0 0 0 200vmax rgb(0 0 0 / .4); width: 100%; max-width: 36rem; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0 1.1rem 1rem; border: 0; background: var(--page); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
 .panel::backdrop { background: none; }
 /*
