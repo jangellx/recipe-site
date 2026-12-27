@@ -20,7 +20,7 @@ import { fromBase64, imageType, ownPhotosFirst, saveUploads, tidyUploads, withUp
 import { activeSwaps, applySwaps, currentDelivery, onlyNew, readChanges, recipeNamed, sameText, type Swap } from "./swaps";
 import { chooseVariant, withVariants, type Offered } from "./variants";
 import { localDate } from "./weeks";
-import { AddPage, isAddTab, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, RecipePage, SettingsPage, ShoppingPage, SORTS, type Mail, type PhotoRead, type Same, type Saved, type Session } from "./pages";
+import { AddPage, isAddTab, ConfirmPage, CookPage, DevicesPage, EditPage, LibraryPage, MessagePage, PickPage, RecipePage, SettingsPage, ShoppingPage, SORTS, type Mail, type PhotoRead, type Same, type Saved, type Session, type ToCook } from "./pages";
 
 type Env = {
   DB: D1Database;
@@ -167,6 +167,13 @@ app.get("/", async (c) => {
 
 app.get("/r/:id", (c) => showRecipe(c, false));
 app.get("/r/:id/cook", (c) => showRecipe(c, true));
+
+// What else to cook: the shopping list's recipes first, then the newest.
+app.get("/cook", async (c) => {
+  const { results } = await c.env.DB.prepare(`SELECT id, title, image, type, total_minutes, size, shopping.variant AS chosen
+    FROM recipes LEFT JOIN shopping ON recipe_id = id ORDER BY recipe_id IS NULL, created_at DESC`).all<ToCook>();
+  return c.html(<PickPage recipes={results} />);
+});
 
 async function showRecipe(c: Context<App>, cook: boolean) {
   const recipe = await getRecipe(c);

@@ -37,11 +37,6 @@ document.addEventListener("click", async (e) => {
 });
 
 // Tapping an amount measures it the other way, by weight or by volume, and tapping again changes it back.
-for (const m of document.querySelectorAll("[data-other]")) {
-  m.setAttribute("role", "button");
-  m.tabIndex = 0;
-  m.title = "Weight or volume";
-}
 const remeasure = (e) => {
   const m = e.target.closest("[data-other]");
   if (!m) return;
@@ -175,28 +170,69 @@ document.addEventListener("submit", async (e) => {
 // 1088 x 1088 pixels, so 544 points at 2x, where the shortest iPhone is 568. Opening a recipe there counts it as cooked. A page that
 // Safari brings back by itself doesn't count, nor one it loads before you go to it.
 const onHomeView = Math.max(screen.width, screen.height) <= 560;
-if (onHomeView) document.querySelector("[data-finish]")?.remove();
-const recipe = document.querySelector("[data-cook]");
-if (recipe && onHomeView && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
-  const count = () => {
-    if (document.visibilityState !== "visible") return;
-    document.removeEventListener("visibilitychange", count);
-    fetch(recipe.dataset.cook, { method: "POST", body: new URLSearchParams({ seen: "1" }), keepalive: true }).catch(() => {});
-  };
-  document.addEventListener("visibilitychange", count);
-  count();
+// Gets a recipe on the page ready. public/cook.js does it again for each one it opens in a tab. `opened` is whether that
+// was just asked for, and not a page brought back.
+function readyRecipe(opened) {
+  for (const m of document.querySelectorAll("[data-other]")) {
+    m.setAttribute("role", "button");
+    m.tabIndex = 0;
+    m.title = "Weight or volume";
+  }
+  if (onHomeView) document.querySelector("[data-finish]")?.remove();
+  const recipe = document.querySelector("[data-cook]");
+  if (recipe && onHomeView && opened) {
+    const count = () => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", count);
+      fetch(recipe.dataset.cook, { method: "POST", body: new URLSearchParams({ seen: "1" }), keepalive: true }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", count);
+    count();
+  }
+
+  // A step's photo that its site has taken down leaves no gap.
+  for (const img of document.querySelectorAll(".step img, .slide img")) {
+    const hide = () => { img.hidden = true; };
+    if (img.complete && img.currentSrc && !img.naturalWidth) hide();
+    img.addEventListener("error", hide);
+  }
+  // The bullets in the steps mark your place in the recipe: tapping one fills it and all those before it, in earlier steps
+  // too, and tapping the last filled one empties it. It's kept for one round of cooking, on this device.
+  const bullets = [...document.querySelectorAll(".jobs > li")];
+  if (bullets.length) {
+    const key = `done:${location.pathname}${location.pathname.endsWith("/cook") ? location.search : ""}`;
+    let place = 0; // How many are filled.
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("done:") && !(JSON.parse(localStorage.getItem(k)).at > Date.now() - 12 * 3600_000)) localStorage.removeItem(k);
+      place = JSON.parse(localStorage.getItem(key))?.place ?? 0;
+    } catch {}
+    const dots = bullets.map((bullet, i) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "dot";
+      dot.setAttribute("aria-label", "Done to here");
+      bullet.parentElement.classList.add("marked");
+      bullet.prepend(dot);
+      bullet.addEventListener("click", (e) => {
+        // The rest of the line works too, apart from its timers and amounts, or when text is being selected.
+        const on = e.target.closest("a, button, [role]");
+        if (!e.target.closest(".dot") && ((on && bullet.contains(on)) || String(getSelection()))) return;
+        place = place === i + 1 ? i : i + 1;
+        show();
+        try { localStorage.setItem(key, JSON.stringify({ place, at: Date.now() })); } catch {}
+      });
+      return dot;
+    });
+    const show = () => dots.forEach((dot, i) => dot.setAttribute("aria-pressed", i < place));
+    show();
+  }
 }
+readyRecipe(performance.getEntriesByType("navigation")[0]?.type === "navigate");
+
 const screenNote = document.querySelector("[data-screen]");
 if (screenNote) {
   screenNote.hidden = false;
   screenNote.textContent = `This device’s screen is ${screen.width} × ${screen.height}, so opening a recipe here ${onHomeView ? "counts it as cooked, as on HomeView" : "doesn’t count it as cooked"}.`;
-}
-
-// A step's photo that its site has taken down leaves no gap.
-for (const img of document.querySelectorAll(".step img, .slide img")) {
-  const hide = () => { img.hidden = true; };
-  if (img.complete && img.currentSrc && !img.naturalWidth) hide();
-  img.addEventListener("error", hide);
 }
 
 // The Save Recipe bookmark leaves the page's recipe data after the # in the address.
@@ -279,44 +315,13 @@ if (choose) {
   addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 }
 
-// The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.
-// The bullets in the steps mark your place in the recipe: tapping one fills it and all those before it, in earlier steps
-// too, and tapping the last filled one empties it. It's kept for one round of cooking, on this device.
-const bullets = [...document.querySelectorAll(".jobs > li")];
-if (bullets.length) {
-  const key = `done:${location.pathname}${location.pathname.endsWith("/cook") ? location.search : ""}`;
-  let place = 0; // How many are filled.
-  try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith("done:") && !(JSON.parse(localStorage.getItem(k)).at > Date.now() - 12 * 3600_000)) localStorage.removeItem(k);
-    place = JSON.parse(localStorage.getItem(key))?.place ?? 0;
-  } catch {}
-  const dots = bullets.map((bullet, i) => {
-    const dot = document.createElement("button");
-    dot.type = "button";
-    dot.className = "dot";
-    dot.setAttribute("aria-label", "Done to here");
-    bullet.parentElement.classList.add("marked");
-    bullet.prepend(dot);
-    bullet.addEventListener("click", (e) => {
-      // The rest of the line works too, apart from its timers and amounts, or when text is being selected.
-      const on = e.target.closest("a, button, [role]");
-      if (!e.target.closest(".dot") && ((on && bullet.contains(on)) || String(getSelection()))) return;
-      place = place === i + 1 ? i : i + 1;
-      show();
-      try { localStorage.setItem(key, JSON.stringify({ place, at: Date.now() })); } catch {}
-    });
-    return dot;
-  });
-  const show = () => dots.forEach((dot, i) => dot.setAttribute("aria-pressed", i < place));
-  show();
-}
-
 // On a narrow screen these scroll sideways, so bring the one that's on into view.
 for (const line of document.querySelectorAll(".scroller")) {
   const on = [...line.querySelectorAll("[aria-current]")].pop();
   if (on) line.scrollLeft = on.getBoundingClientRect().right - line.getBoundingClientRect().right + 48;
 }
 
+// The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.
 const find = document.querySelector("[data-find]");
 if (find) {
   const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");

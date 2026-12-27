@@ -1,7 +1,7 @@
 // The Cook page: remembers your place and what you've checked, and runs its timers. It's a module, so its names can't clash with app.js.
 const slides = document.querySelector(".slides");
-const all = [...slides.children];
-const page = location.pathname + location.search;
+let all = [...slides.children];
+let page = location.pathname + location.search;
 const read = (key, otherwise) => {
   try { return JSON.parse(localStorage.getItem(key)) ?? otherwise; } catch { return otherwise; }
 };
@@ -14,7 +14,8 @@ const write = (key, value) => {
 // Kept for one round of cooking. After that the recipe starts fresh.
 const KEEP = 12 * 3600_000;
 for (const key of Object.keys(localStorage)) if (key.startsWith("cook:") && !(read(key, {}).at > Date.now() - KEEP)) localStorage.removeItem(key);
-const place = { slide: 0, have: [], ...read(`cook:${page}`, {}) };
+const placeIn = (page) => ({ slide: 0, have: [], ...read(`cook:${page}`, {}) });
+let place = placeIn(page);
 const remember = () => write(`cook:${page}`, { ...place, at: Date.now() });
 
 const goTo = (n, smooth = true) => {
@@ -48,13 +49,12 @@ document.addEventListener("click", (e) => {
   goTo(place.slide + Number(by.dataset.go));
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  if ((e.key !== "ArrowRight" && e.key !== "ArrowLeft") || e.target.matches("[type=search]")) return;
   e.preventDefault();
   goTo(place.slide + (e.key === "ArrowRight" ? 1 : -1));
 });
 
-const boxes = [...document.querySelectorAll("[data-check]")];
-const showChecks = () => { for (const b of boxes) b.checked = place.have.includes(b.dataset.check); };
+const showChecks = () => { for (const b of document.querySelectorAll("[data-check]")) b.checked = place.have.includes(b.dataset.check); };
 showChecks();
 document.addEventListener("change", (e) => {
   const name = e.target.dataset.check;
@@ -83,7 +83,8 @@ function placePhotos(top) {
   for (const slide of all) top ? peek(slide) : (slide.scrollTop = 0);
 }
 placePhotos(read("photos-on-top", false));
-for (const img of slides.querySelectorAll(".step-photo img")) img.addEventListener("load", () => peek(img.closest(".slide")));
+// Loading doesn't bubble, so this listens on the way down.
+slides.addEventListener("load", (e) => { if (e.target.matches(".step-photo img")) peek(e.target.closest(".slide")); }, true);
 document.addEventListener("click", (e) => {
   const photo = e.target.closest("[data-enlarge]");
   if (photo) {
@@ -95,6 +96,185 @@ document.addEventListener("click", (e) => {
     write("photos-on-top", top);
     placePhotos(top);
   } else if (viewer.contains(e.target)) viewer.hidePopover();
+});
+
+// ---------- Several recipes at once ----------
+
+// Each has a tab down the side, in its own color, once there's more than one. They're changed without leaving the page,
+// since a new page would be silent until it's tapped, and would close full screen.
+const tabBar = document.querySelector("[data-tabs]");
+const picker = document.querySelector("#another");
+const ingredients = document.querySelector("#ingredients");
+const TINTS = 6; // How many colors there are in public/cook.css
+const path = (page) => page.split("?")[0]; // A recipe has one tab, whatever its size
+const openTabs = () => {
+  const { at, tabs = [] } = read("cooking", {});
+  return at > Date.now() - KEEP ? tabs : [];
+};
+let tabs = [];
+const tabOf = (page) => tabs.find((t) => path(t.page) === path(page));
+const saveTabs = () => write("cooking", { tabs, at: Date.now() });
+
+/** Adds the recipe on the page to the tabs, unless it's there. */
+function join() {
+  tabs = openTabs();
+  const mine = tabOf(page);
+  if (mine) mine.page = page;
+  else {
+    // A closed tab's color isn't used again while a timer has it.
+    const used = [...tabs, ...timers].map((t) => t.tint);
+    const free = [...Array(TINTS).keys()].find((n) => !used.includes(n));
+    tabs.push({ page, title: document.title, tint: free ?? tabs.length % TINTS });
+  }
+  saveTabs();
+}
+const tinted = (el, tint) => {
+  const was = [...el.classList].find((c) => c.startsWith("tint-"));
+  const now = tint === undefined ? undefined : `tint-${tint}`;
+  if (was === now) return;
+  if (was) el.classList.remove(was);
+  if (now) el.classList.add(now);
+};
+function showTabs() {
+  document.body.classList.toggle("several", tabs.length > 1);
+  tabBar.hidden = tabs.length < 2;
+  for (const b of tabBar.querySelectorAll("[data-tab]")) b.remove();
+  tabBar.prepend(...tabs.map((t) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.dataset.tab = t.page;
+    tab.title = t.title;
+    if (t.page === page) tab.setAttribute("aria-current", "true");
+    tab.append(document.createElement("span"));
+    tab.firstChild.textContent = t.title;
+    tinted(tab, t.tint);
+    return tab;
+  }));
+  tabBar.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  tinted(slides, tabOf(page)?.tint);
+  // They take some of the width.
+  if (slides.clientWidth === width) return;
+  width = slides.clientWidth;
+  goTo(place.slide, false);
+}
+
+// The recipes behind the other tabs, as they were left.
+const parked = new Map();
+async function load(to) {
+  const res = await fetch(to);
+  const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  const from = doc.querySelector(".slides");
+  if (!res.ok || !from) throw new Error(res.status);
+  return { fresh: true, title: doc.title, cook: from.dataset.cook, slides: [...from.children], list: [...doc.querySelector("#ingredients").children] };
+}
+let turn = 0; // Only the last tab tapped opens, however long each takes
+async function change(to) {
+  const mine = ++turn;
+  if (to === page) return true;
+  let next;
+  try {
+    next = parked.get(to) ?? await load(to);
+  } catch {
+    if (mine === turn) alert("Couldn’t open that recipe. Check your connection, or sign in again.");
+    return false;
+  }
+  if (mine !== turn) return false;
+  parked.set(page, { title: document.title, cook: slides.dataset.cook, slides: all, list: [...ingredients.children] });
+  page = to;
+  history.replaceState(null, "", to);
+  document.title = next.title;
+  slides.dataset.cook = next.cook;
+  slides.replaceChildren(...next.slides);
+  ingredients.replaceChildren(...next.list);
+  all = next.slides;
+  place = placeIn(page);
+  const added = !tabOf(page);
+  join();
+  showTabs();
+  if (next.fresh) readyRecipe(added); // In public/app.js
+  placePhotos(document.body.classList.contains("photo-top"));
+  goTo(place.slide, false);
+  showBar();
+  showChecks();
+  chosen = "";
+  tick();
+  return true;
+}
+/** Closes the recipe on the page, for the next one. Its timers go on. */
+async function closeTab() {
+  const was = page;
+  const others = tabs.filter((t) => path(t.page) !== path(was));
+  const n = tabs.findIndex((t) => path(t.page) === path(was));
+  if (!await change(others[Math.min(n, others.length - 1)].page)) return;
+  parked.delete(was);
+  tabs = tabs.filter((t) => path(t.page) !== path(was));
+  saveTabs();
+  showTabs();
+  tick();
+}
+/** Leaving the only recipe, so the next one starts by itself. */
+const leave = () => write("cooking", { tabs: tabs.filter((t) => path(t.page) !== path(page)), at: Date.now() });
+
+const search = picker.querySelector("[type=search]");
+function narrow() {
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+  let any = false;
+  for (const a of picker.querySelectorAll(".pick a")) {
+    const show = !tabOf(a.pathname) && words.every((w) => a.textContent.toLowerCase().includes(w));
+    a.parentElement.hidden = !show;
+    any ||= show;
+  }
+  picker.querySelector("[data-none]").hidden = any;
+}
+search.addEventListener("input", narrow);
+async function pickAnother(href) {
+  try {
+    const res = await fetch(href);
+    const list = new DOMParser().parseFromString(await res.text(), "text/html").querySelector(".pick");
+    if (!list) throw new Error(res.status);
+    picker.querySelector(".pick").replaceWith(list);
+  } catch {
+    return alert("Couldn’t get your recipes. Check your connection, or sign in again.");
+  }
+  search.value = "";
+  narrow();
+  picker.showPopover();
+  picker.scrollTop = 0;
+}
+document.addEventListener("click", (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const tab = e.target.closest("[data-tab]");
+  if (tab) return change(tab.dataset.tab);
+  const link = e.target.closest("a");
+  if (!link) return;
+  if (link.matches("[data-another]")) {
+    e.preventDefault();
+    ingredients.hidePopover();
+    pickAnother(link.href);
+  } else if (link.closest(".pick")) {
+    e.preventDefault();
+    picker.hidePopover();
+    change(link.pathname + link.search);
+  } else if (link.matches("[data-leave]")) {
+    if (tabs.length < 2) return leave();
+    e.preventDefault();
+    closeTab();
+  }
+});
+document.addEventListener("submit", async (e) => {
+  if (!e.target.matches("[data-finish]")) return;
+  if (tabs.length < 2) return leave();
+  e.preventDefault();
+  const form = e.target;
+  try {
+    const res = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual" });
+    if (res.type !== "opaqueredirect") throw new Error(res.status);
+    form.remove();
+    closeTab();
+  } catch {
+    delete form.dataset.sent;
+    alert("Couldn’t count it as cooked. Check your connection, or sign in again.");
+  }
 });
 
 // ---------- Timers ----------
@@ -182,11 +362,12 @@ function start(button) {
   const name = JSON.parse(step.dataset.foods ?? "[]")[nth] ?? step.dataset.name;
   const said = button.textContent;
   const same = timers.find((t) => t.page === page && t.slide === slide && t.nth === nth);
-  if (!same) timers.push({ id: String(Date.now()) + Math.random(), end: Date.now() + seconds * 1000, seconds: Number(seconds), page, slide, nth, said, name, title: document.title });
+  if (!same) timers.push({ id: String(Date.now()) + Math.random(), end: Date.now() + seconds * 1000, seconds: Number(seconds), page, slide, nth, said, name, title: document.title, tint: tabOf(page)?.tint });
   chosen = same?.id ?? "";
   saveTimers();
 }
 
+const tintOf = (t) => tabOf(t.page)?.tint ?? t.tint;
 function tick() {
   timers.sort((a, b) => a.end - b.end);
   const ringing = timers.filter((t) => left(t) <= 0);
@@ -204,9 +385,14 @@ function tick() {
     const chip = chips.children[i];
     chip.dataset.timerId = t.id;
     chip.classList.toggle("ringing", left(t) <= 0);
+    tinted(chip, tintOf(t));
     chip.firstChild.textContent = t.name;
     chip.lastChild.textContent = left(t) > 0 ? toGo(t) : `+${since(t)}`;
   });
+  // A tab calls for its finished timer too, unless it's the one you're on.
+  for (const tab of tabBar.querySelectorAll("[data-tab]")) {
+    tab.classList.toggle("ringing", !tab.hasAttribute("aria-current") && ringing.some((t) => path(t.page) === path(tab.dataset.tab)));
+  }
   const running = new Set(timers.filter((t) => t.page === page).map((t) => all[t.slide]?.querySelectorAll("[data-seconds]")[t.nth]));
   for (const b of slides.querySelectorAll("[data-seconds]")) b.classList.toggle("running", running.has(b));
   const shown = ringing.find((t) => t.id === chosen) ?? ringing.at(-1) ?? timers.find((t) => t.id === chosen);
@@ -215,6 +401,7 @@ function tick() {
     const over = left(shown) <= 0;
     panel.dataset.id = shown.id;
     panel.classList.toggle("ringing", over);
+    tinted(panel, tintOf(shown));
     const [text, detail] = [
       over ? `Done ${since(shown)} ago` : `${toGo(shown)} left`,
       [shown.name, shown.said, shown.page !== page && shown.title].filter(Boolean).join(", "),
@@ -227,7 +414,9 @@ function tick() {
   soundButton.hidden = !timers.length || canSound() || !window.AudioContext || Date.now() - asked < 1500;
   call(ringing);
   // Pulses that began at different times are lined up, to move as one.
-  for (const a of document.querySelector(".foot").getAnimations({ subtree: true })) if (a.startTime) a.startTime = 0;
+  for (const part of [document.querySelector(".foot"), tabBar]) {
+    for (const a of part.getAnimations({ subtree: true })) if (a.startTime) a.startTime = 0;
+  }
 }
 
 // A swipe isn't a click, but the end of a touch may count.
@@ -263,11 +452,16 @@ document.addEventListener("click", (e) => {
     saveTimers();
   } else if (e.target.closest("[data-step]")) {
     if (t.page === page) goTo(t.slide);
-    else location.href = t.page;
+    else change(t.page).then((there) => { if (there) goTo(t.slide, false); });
   }
 });
 // Another recipe's Cook page may be open too.
 addEventListener("storage", (e) => {
+  if (e.key === "cooking") {
+    tabs = openTabs();
+    showTabs();
+    tick();
+  }
   if (e.key !== "timers") return;
   timers = read("timers", []);
   tick();
@@ -295,6 +489,8 @@ async function stayOn() {
 function comeBack() {
   if (document.visibilityState !== "visible") return;
   timers = read("timers", []);
+  join();
+  showTabs();
   if (sound && sound.state !== "running") sound.resume().catch(() => {});
   tick();
   stayOn();

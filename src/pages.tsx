@@ -381,6 +381,7 @@ const Jobs = ({ text, timers }: { text: string; timers?: boolean }) => {
   return each.length > 1 ? <ul class="jobs">{each.map((j) => <li><Changed text={j} timers={timers} /></li>)}</ul> : <p><Changed text={text} timers={timers} /></p>;
 };
 
+const Plus = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 const Cross = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 
 /**
@@ -400,7 +401,8 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
         <section class="slide cover" aria-label={r.title}>
           {r.image ? <img src={r.image} alt="" /> : <MealPicture type={r.type} />}
           <div class="cover-top">
-            <a class="button round" href={back} aria-label="Close" title="Close"><Cross /></a>
+            <a class="button round" href={back} aria-label="Close" title="Close" data-leave><Cross /></a>
+            <a class="button" href="/cook" data-another><Plus />Another Recipe</a>
             <button type="button" data-full>Full screen</button>
           </div>
           <div class="cover-text">
@@ -415,7 +417,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
         {slides.map((s, i) => (
           <section class={withoutOthers(s.text).length > (s.image ? 150 : 250) ? "slide long" : "slide"} id={i ? undefined : "first"} data-name={s.name} data-foods={s.timers.length ? JSON.stringify(s.timers) : undefined}>
             <div class="slide-top">
-              <a class="button plain round" href={back} aria-label="Close" title="Close"><Cross /></a>
+              <a class="button plain round" href={back} aria-label="Close" title="Close" data-leave><Cross /></a>
               <h2>{s.title}<small>{i + 1} of {slides.length}</small></h2>
               <button type="button" class="round" popovertarget="ingredients" aria-label="Ingredients" title="Ingredients"><ListIcon /></button>
             </div>
@@ -432,6 +434,10 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           </section>
         ))}
       </div>
+      {/* A tab for each recipe, once there's more than one. public/cook.js adds them. */}
+      <nav class="dishes" data-tabs aria-label="Recipes you’re cooking" hidden>
+        <a href="/cook" data-another aria-label="Another recipe" title="Another recipe"><Plus /></a>
+      </nav>
       <div class="foot">
         <div class="said" data-said aria-live="assertive"></div>
         <div class="timer" data-timer hidden>
@@ -459,10 +465,39 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           <h2>{r.title}<small>Ingredients</small></h2>
         </div>
         <ul class="checklist">{r.ingredients.map((i) => <li><label><input type="checkbox" data-check={plainAmounts(onlyNew(i))} /><span><Changed text={i} /></span></label></li>)}</ul>
+        <p><a class="button plain" href="/cook" data-another><Plus />Another Recipe</a></p>
+      </div>
+      <div id="another" class="panel" popover="auto">
+        <div class="slide-top">
+          <button type="button" class="plain round" popovertarget="another" popovertargetaction="hide" aria-label="Close" title="Close"><Cross /></button>
+          <h2>Another Recipe</h2>
+        </div>
+        <input type="search" placeholder="Name" aria-label="Search recipes" autocomplete="off" />
+        <ul class="pick"></ul>
+        <p data-none hidden>No recipes match.</p>
       </div>
     </Layout>
   );
 }
+
+export type ToCook = Pick<Saved, "id" | "title" | "image" | "type" | "total_minutes"> & { size: string | null; chosen: string | null };
+/** What to cook next. public/cook.js shows the list over the Cook page. The shopping list's recipes keep the size chosen there. */
+export const PickPage = ({ recipes }: { recipes: ToCook[] }) => (
+  <Layout title="Another Recipe">
+    <h1>Another Recipe</h1>
+    <ul class="pick">
+      {recipes.map((r) => {
+        const asked = new URLSearchParams({ ...(r.size && { size: r.size }), ...(r.chosen && { variant: r.chosen }) }).toString();
+        return (
+          <li><a href={`/r/${r.id}/cook${asked && `?${asked}`}`}>
+            {r.image ? <img src={r.image} alt="" loading="lazy" /> : <MealPicture type={r.type} />}
+            <span><strong>{r.title}</strong><small>{[r.total_minutes && duration(r.total_minutes), r.size && SIZES[r.size].label, r.size !== null && "On your shopping list"].filter(Boolean).join(" · ")}</small></span>
+          </a></li>
+        );
+      })}
+    </ul>
+  </Layout>
+);
 
 /** `usual` is the variant the recipe is saved as: the one you ordered. */
 /** On a narrow screen a long one is cut to two lines, and tapping it shows the rest. */

@@ -10,7 +10,7 @@ const go = (path, { form, origin = base, signedIn = true } = {}) => fetch(base +
 });
 
 // Signed out: no page and no write gets through.
-for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/settings", "/r/abc/edit", "/r/abc/cook", "/shopping", "/backup", "/photo/abc", "/photo/abc/whole"]) {
+for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/settings", "/r/abc/edit", "/r/abc/cook", "/cook", "/shopping", "/backup", "/photo/abc", "/photo/abc/whole"]) {
   const res = await go(path, { signedIn: false });
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
@@ -353,6 +353,13 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   await go(`${to}/cooked`, { form: { back: to } });
   assert.doesNotMatch(await (await go(`${to}/cook`)).text(), /data-finish/);
   assert.equal((await go("/r/nothere/cook")).status, 404);
+  // Another recipe to cook: the shopping list's come first, at the size chosen there.
+  assert.match(cook, /data-tabs[^>]*hidden[^]*href="\/cook" data-another[^]*id="another"[^]*class="pick"/);
+  await go("/shopping/add", { form: { id: to.slice(3), size: "half" } });
+  const pick = await (await go("/cook")).text();
+  assert.match(pick, new RegExp(`href="${to}/cook\\?size=half"[^]*?Cook ${tag}[^]*?On your shopping list`));
+  await go("/shopping/remove", { form: { id: to.slice(3) } });
+  assert.match(await (await go("/cook")).text(), new RegExp(`href="${to}/cook"`));
   await go(`${to}/delete`, { form: { a: "1" } });
 }
 

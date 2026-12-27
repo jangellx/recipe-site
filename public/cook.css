@@ -1,12 +1,12 @@
 /* The Cook page, opening on the photo. Made for HomeView's 448 x 364 points, and larger below for everything else. Slides are swiped by scrolling. */
 html, body { height: 100%; }
 /* The bar at the bottom is only there for timers, or with room to spare. HomeView's rounded screen cuts into its corners. */
-body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: calc(var(--timer) + var(--bar)); height: 100dvh; overflow: hidden; }
+body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --tabs: 0px; --top: 3.95rem; --foot: calc(var(--timer) + var(--bar)); height: 100dvh; overflow: hidden; }
 .cooking.timing { --bar: calc(3.6rem + env(safe-area-inset-bottom)); --edge: 1px; }
 .cooking:not(.stepping, .timing) .foot { visibility: hidden; }
 .cooking:has(.timer:not([hidden])) { --timer: 3.8rem; }
 .cooking main { display: contents; }
-.slides { position: fixed; inset: 0; height: 100dvh; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.slides { position: fixed; inset: 0 0 0 var(--tabs); height: 100dvh; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .slides::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; min-width: 0; height: calc(100% - var(--foot)); overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 max(1.1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left)); }
 .slide:not(.cover) :is(p, .jobs) { margin: 0; font-size: 1.35rem; line-height: 1.42; }
@@ -54,6 +54,24 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 .checklist :checked + span { color: var(--soft); text-decoration: line-through; }
 .time { display: inline; min-height: 0; padding: .05rem .7rem; background: var(--panel); color: var(--accent); font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: .2em; }
 .time.running { background: var(--mark); color: #2b2205; text-decoration: none; }
+/*
+ * Each recipe has a color for its tab and its timers, dark enough for white words. The colors only show when there are
+ * tabs to match them to. HomeView's rounded screen cuts into the corners, so the tabs stay out of those.
+ */
+.tint-0 { --tint: #2b69a8; } .tint-1 { --tint: #b34d14; } .tint-2 { --tint: #2f7a43; }
+.tint-3 { --tint: #7a4aa5; } .tint-4 { --tint: #80660c; } .tint-5 { --tint: #b0356b; }
+.cooking.several { --tabs: calc(2.7rem + env(safe-area-inset-left)); }
+.several .slide:not(.cover) { padding-left: .8rem; }
+.dishes { position: fixed; inset: 0 auto var(--foot) 0; z-index: 1; width: var(--tabs); display: flex; flex-direction: column; gap: .35rem; overflow-y: auto; scrollbar-width: none; padding: max(1.3rem, env(safe-area-inset-top)) .2rem 1.3rem calc(.25rem + env(safe-area-inset-left)); background: var(--page); }
+.dishes > * { flex: 1 0 3.2rem; max-height: 9rem; min-height: 0; padding: .4rem 0; display: flex; align-items: center; justify-content: center; border-radius: .7rem; }
+.dishes button { background: color-mix(in srgb, var(--tint) 24%, var(--page)); color: var(--text); overflow: hidden; }
+.dishes [aria-current] { background: var(--tint); color: #fff; }
+.dishes span { max-height: 100%; writing-mode: vertical-rl; rotate: 180deg; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; line-height: 1.3; }
+.dishes a { flex: 0 0 2.75rem; color: var(--accent); border: 1px solid var(--line); }
+.dishes svg, .cover-top svg, .panel p svg { width: 1.4rem; height: 1.4rem; flex: none; }
+.several :is(.cover-top, #ingredients) [data-another] { display: none; }
+.cover-top [data-another], .panel [data-another] { gap: .4rem; }
+#another input { width: 100%; }
 .foot { position: fixed; inset: auto 0 0; background: var(--page); }
 .bar { height: var(--bar); display: flex; align-items: center; gap: .6rem; padding: 0 max(1.8rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(1.8rem, env(safe-area-inset-left)); border-top: var(--edge) solid var(--line); }
 .bar > .button, .bar > button { flex: none; padding: .4rem .9rem; }
@@ -68,6 +86,17 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 @media (prefers-reduced-motion: no-preference) {
   .calling :is(.chip, .timer).ringing { animation: glow 1.6s ease-in-out infinite alternate; }
 }
+.several .chip { background: color-mix(in srgb, var(--tint) 24%, var(--page)); }
+.several .timer:not(.ringing) { background: color-mix(in srgb, var(--tint) 24%, var(--page)); }
+.several .timer:not(.ringing) small { color: inherit; }
+.several .time.running, .several :is(.chip, .timer, .dishes button).ringing { background: var(--tint); color: #fff; }
+.several .timer > button:not(:first-child) { border-color: transparent; background: var(--page); color: var(--text); }
+.dishes .ringing { box-shadow: inset 0 0 0 3px var(--mark); }
+@media (prefers-reduced-motion: no-preference) {
+  .several.calling :is(.chip, .timer, .dishes button).ringing { animation: call 1.1s ease-in-out infinite alternate; }
+}
+/* The words change at once: halfway between, they could not be read. */
+@keyframes call { 35% { color: #fff; } 36% { color: #16272d; } to { background: color-mix(in srgb, var(--tint) 18%, #fff); color: #16272d; } }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes glow { to { background: color-mix(in srgb, var(--mark) 45%, #fff); } }
 .timer { height: var(--timer); display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; background: var(--panel); }
@@ -106,7 +135,7 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 /* An iPad propped up across the counter: everything grows with the screen, not just the text. */
 @media (min-width: 46rem) and (min-height: 34rem) {
   html { font-size: clamp(100%, 2.6vmin, 150%); }
-  .slide:not(.cover) { padding: 0 max(1.8rem, calc(50% - 30rem)); }
+  .cooking .slide:not(.cover) { padding: 0 max(1.8rem, calc(50% - 30rem)); }
   .cover h1 { font-size: 2.6rem; }
   .cover-top, .cover-text { padding-left: 2rem; padding-right: 2rem; }
   .cover-text { padding-bottom: 2rem; }
