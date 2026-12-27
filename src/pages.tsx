@@ -211,6 +211,7 @@ export function LibraryPage(p: {
       {p.notice && <p class="notice" role="status">{p.notice}</p>}
       {p.news.map((m) => <MailNews mail={m} />)}
       {p.news.length > 1 && <form method="post" action="/mail/seen" class="dismiss-all"><input type="hidden" name="id" value={p.news[0].id} /><button class="plain" name="all" value="1">Dismiss all</button></form>}
+      <div class="finder">
       <form class="search" action="/" role="search">
         <input type="search" name="q" value={p.q} placeholder="Name, or ingredients: chicken, lemon" aria-label="Search recipes" />
         {p.type && <input type="hidden" name="type" value={p.type} />}
@@ -224,7 +225,7 @@ export function LibraryPage(p: {
       </form>
       {/* Tapping a filter that's on turns it off. */}
       <div class="bar">
-      <nav class="types filters" aria-label="Filters">
+      <nav class="types filters scroller" aria-label="Filters">
         <a href={link({ type: "", source: "", favorites: "", quick: "" })} aria-current={p.type || p.blueApron || p.favorites || p.quick ? undefined : "true"}>All</a>
         <span>
           <a href={link({ favorites: p.favorites ? "" : "1" })} aria-current={p.favorites ? "true" : undefined}>♥ Favorites</a>
@@ -235,9 +236,10 @@ export function LibraryPage(p: {
       </nav>
       <ViewSwitch page="library" list={p.list} />
       </div>
+      </div>
       <div data-view={p.list ? "list" : "grid"}>
-      {p.recent.length > 0 && <section><h2>Recent</h2><Cards recipes={p.recent} zone={p.zone} /></section>}
-      {p.used.length > 0 && <section><h2>Most used</h2><Cards recipes={p.used} zone={p.zone} /></section>}
+      {p.recent.length > 0 && <section class="strip"><h2>Recent</h2><Cards recipes={p.recent} zone={p.zone} /></section>}
+      {p.used.length > 0 && <section class="strip"><h2>Most used</h2><Cards recipes={p.used} zone={p.zone} /></section>}
       <section>
         <h2>{[p.favorites && "Favorites", p.quick && "30 min or less", p.blueApron && "Blue Apron", p.type].filter(Boolean).join(": ") || (p.q ? "Results" : "All recipes")}</h2>
         {focused && !weeks.some((w) => w.when === "now") && <p>No Blue Apron recipes this week.</p>}
@@ -463,6 +465,11 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
 }
 
 /** `usual` is the variant the recipe is saved as: the one you ordered. */
+/** On a narrow screen a long one is cut to two lines, and tapping it shows the rest. */
+const Description = ({ text }: { text: string }) => text.length > 140
+  ? <details class="description"><summary><span>{text}</span></summary></details>
+  : <p class="description">{text}</p>;
+
 export function RecipePage({ recipe, usual, changes, swaps, versions, version, settings, size, units, origin, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; changes: LineChange[]; swaps: Swap[]; versions: Version[]; version: string; settings: Settings; size: string; units: string; origin: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
   const { convection } = settings;
   const { scaled, lines, r } = asShown(recipe, changes, swaps, convection, size, units);
@@ -490,7 +497,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
     r.prep_minutes && !allActive && `${duration(r.prep_minutes)} ${r.source_url.startsWith("https://www.blueapron.com/") ? "active" : "prep"}`,
     r.cook_minutes && `${duration(r.cook_minutes)} cooking`,
     r.total_minutes && `${duration(r.total_minutes)} total`,
-    r.nutrition?.calories && `${r.nutrition.calories} calories per serving`,
+    r.nutrition?.calories && `${r.nutrition.calories} cal`,
   ].filter(Boolean);
   const nutrition = nutritionList(r.nutrition);
   return (
@@ -521,17 +528,18 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
             {cooked.times > 0 && (
               <form method="post" action={`/r/${r.id}/cooked`} class="cooked-last">
                 <input type="hidden" name="back" value={link(size, units)} />
-                {times(cooked.times)}, last <Day time={cooked.last!} zone={zone} />{" "}<button class="undo" name="undo" value="1">Undo last</button>
+                {times(cooked.times)}, last <Day time={cooked.last!} zone={zone} />{" · "}<button class="undo" name="undo" value="1" aria-label="Undo the last time cooked">Undo</button>
               </form>
             )}
           </div>
           <div>
             <div class="title"><h1>{r.title}</h1><div class="title-buttons"><CopyName recipe={r} /><Favorite recipe={r} /></div></div>
             {r.source_url && <p class="from">From <a href={r.source_url} rel="noreferrer">{host(r.source_url)}</a></p>}
-            {facts.length > 0 && <p class="facts">{facts.map((f) => <span>{f}</span>)}</p>}
-            <p class="description">{r.description}{r.description && " "}<a href={`/r/${r.id}/edit`}>Edit</a></p>
+            {facts.length > 0 && <p class="facts scroller">{facts.map((f) => <span>{f}</span>)}</p>}
+            {r.description && <Description text={r.description} />}
             <p class="actions">
               <a href={`/?type=${encodeURIComponent(r.type)}`}>{r.type}</a>
+              <a href={`/r/${r.id}/edit`}>Edit</a>
               <span class="soft"><Added recipe={r} zone={zone} />{deliveries.length > 0 && `. Delivery: ${deliveries.map((d) => deliveryDay(d)).join("; ")}`}</span>
             </p>
             {r.notes && <p class="note"><strong>My notes:</strong> {r.notes}</p>}
@@ -545,7 +553,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
           </div>
         </div>
         {r.variants.length > 0 && (
-          <nav class="types" aria-label="Ways to make it">
+          <nav class="types scroller" aria-label="Ways to make it">
             {r.variants.map((v) => <a href={link(size, units, "", v.id === usual ? "" : v.id)} aria-current={v.id === r.variant ? "true" : undefined}>{v.name}{v.id === usual && deliveries.length > 0 && " (ordered)"}</a>)}
           </nav>
         )}
@@ -1030,7 +1038,7 @@ export type Choice = Card & { blueApron: number; quick: number };
 const ChoiceFilters = ({ all }: { all: Choice[] }) => {
   const Filter = ({ kind, value, children }: { kind: string; value: string; children?: any }) => <button type="button" data-kind={kind} value={value} aria-pressed="false">{children}</button>;
   return (
-    <div class="types filters" role="group" aria-label="Filters" data-filters hidden>
+    <div class="types filters scroller" role="group" aria-label="Filters" data-filters hidden>
       <button type="button" data-kind="all" aria-pressed="true">All</button>
       <span>
         <Filter kind="favorite" value="1">♥ Favorites</Filter>
@@ -1099,8 +1107,10 @@ export const ShoppingPage = ({ chosen, items, all, choosing, list, lastSize, zon
     )}
     {!choosing && !items.length && <p>Nothing yet. <a href="/shopping?by=choose">Choose what you’re making</a>, and everything you need is added up here.</p>}
     {choosing && <>
+      <div class="finder">
       <p class="find" hidden><input type="search" data-find placeholder="Search by name" aria-label="Search recipes by name" autocomplete="off" /></p>
       <div class="bar"><ChoiceFilters all={all} /><ViewSwitch page="shopping" list={list} /></div>
+      </div>
       <form method="post" action="/shopping/choose" id="choose" autocomplete="off" data-view={list ? "list" : "grid"}>
         {TYPES.map((t) => ({ t, items: all.filter((r) => r.type === t) })).filter((g) => g.items.length).map((g) => (
           <section data-group>

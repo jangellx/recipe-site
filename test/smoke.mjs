@@ -97,7 +97,7 @@ await go(`${last}/delete`, { form: { a: "1" } });
   const see = async (q = "") => (await go(at + q)).text();
   assert.match(await see(), /With Pork \(ordered\)[^]*10 oz Pork/);
   // All of its 15 minutes are active, so it says 15 once. It isn't a favorite, but it is quick.
-  assert.match(await see(), /<p class="facts">(<span>[^<]*<\/span>)*<span>15 min total/);
+  assert.match(await see(), /<p class="facts scroller">(<span>[^<]*<\/span>)*<span>15 min total/);
   assert.doesNotMatch(await see(), /15 min (active|prep)|"prepTime"/);
   assert.ok((await (await go("/?quick=1")).text()).includes(at));
   assert.ok(!(await (await go("/?type=Main")).text()).includes(at));
@@ -368,17 +368,17 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.match(await (await go("/add/preview", { form: { page: at(facts) } })).text(), /Add what’s missing/);
   await go("/add/page", { form: { page: at(facts), pick: "0-0", photos: "1" } });
   assert.match(await list(), /512 cal</);
-  assert.match(await show(), /"proteinContent":"31 g"[^]*512 calories per serving[^]*data-lose-it="Calories/);
+  assert.match(await show(), /"proteinContent":"31 g"[^]*512 cal<[^]*data-lose-it="Calories/);
   const edit = { title: `Calories ${tag}`, type: "Main", ingredients: "2 eggs", steps: "Fry the eggs.", source_url: source, calories: "600" };
   assert.equal((await go(`${to}/edit`, { form: { ...edit, loseit: "javascript:alert(1)" } })).status, 400);
   await go(`${to}/edit`, { form: { ...edit, loseit: "Look: https://example.com/food" } });
   await go("/add/page", { form: { page: at(facts), pick: "0-0", photos: "1" } });
-  assert.match(await show(), /31 g[^]*600 calories per serving[^]*href="https:\/\/example\.com\/food"[^>]*>Open in Lose It!/);
+  assert.match(await show(), /31 g[^]*600 cal<[^]*href="https:\/\/example\.com\/food"[^>]*>Open in Lose It!/);
   // A new version doesn't claim the old one's figures, and the old one keeps them.
   await go(`${to}/edit`, { form: { ...edit, calories: "", keep: "1", loseit: "" } });
   const now = await show();
-  assert.doesNotMatch(now, /calories per serving|proteinContent/);
-  assert.match(await (await go(`${to}?version=${now.match(/version=(\d+)/)[1]}`)).text(), /600 calories per serving/);
+  assert.doesNotMatch(now, /\d cal<|proteinContent/);
+  assert.match(await (await go(`${to}?version=${now.match(/version=(\d+)/)[1]}`)).text(), /600 cal</);
   await go(`${to}/delete`, { form: { a: "1" } });
 }
 

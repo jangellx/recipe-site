@@ -53,6 +53,7 @@ input, select, textarea { width: 100%; padding: .5rem .8rem; border: 1px solid v
 .news p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .error { color: var(--danger); }
 .intro { display: grid; gap: 1rem 2rem; }
+.intro > * { min-width: 0; }
 .intro img { width: 100%; max-height: 22rem; object-fit: cover; border-radius: 1.1rem; }
 .facts { font-weight: 600; }
 .facts span { background: var(--mark); color: #2b2205; padding: .1rem .7rem; border-radius: 2rem; }
@@ -96,7 +97,10 @@ input[type="checkbox"] { width: 1.5rem; min-height: 1.5rem; flex: none; accent-c
   .search:has(select) button { display: none; } /* Return searches, and changing the order applies by itself. */
 }
 @media (max-height: 30rem) { .intro img, .intro .meal { max-height: 9rem; } }
-.description { white-space: pre-line; }
+.description { white-space: pre-line; margin: 1rem 0; }
+.description summary { list-style: none; font-weight: 400; }
+.description summary::-webkit-details-marker { display: none; }
+@media (min-width: 40.01rem) { .description summary { pointer-events: none; } }
 
 .cards li { position: relative; }
 .favorite button { width: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; background: var(--page); color: var(--accent); }
@@ -142,7 +146,7 @@ summary { font-size: 1.3rem; font-weight: 700; cursor: pointer; }
   header, header nav { gap: .5rem .7rem; }
   header { font-size: .95rem; }
   header .brand { font-size: 1.1rem; }
-  header .button { padding: .4rem .7rem; }
+  header .button { min-height: 2.5rem; padding: .3rem .8rem; }
 }
 del { color: var(--soft); }
 ins { text-decoration: none; font-weight: 600; }
@@ -267,7 +271,34 @@ ins { text-decoration: none; font-weight: 600; }
 [data-view="list"] .cook { margin: 0; padding: 0; }
 @media (max-width: 40rem) {
   .view { margin: 0; }
-  [data-view="list"] .copy-name { display: none; } /* It's on the recipe's own page too. */
+  .cards .copy-name { display: none; } /* It would hide the picture, and it's on the recipe's own page too. */
+  /* The circle is smaller than what can be tapped. */
+  .cards .favorite { top: 0; right: 0; }
+  .cards .favorite button { background: radial-gradient(circle, var(--page) 1.05rem, transparent 1.1rem); }
+  .cards .favorite svg { width: 1.3rem; }
+
+  .description summary { cursor: pointer; }
+  .description:not([open]) summary span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .description summary::after { content: "More"; display: block; color: var(--accent); font-weight: 600; }
+  .description[open] summary::after { content: "Less"; }
+
+  /* The search, then one line of filters, then the order and the view. */
+  .finder { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .6rem 1rem; }
+  .finder :is(.search, .bar) { display: contents; }
+  .finder .search input { grid-column: 1 / -1; }
+  .finder .search button { display: none; }
+  .finder .search select { order: 2; justify-self: start; min-height: 2.5rem; padding-block: .3rem; border-radius: 2rem; }
+  .finder .view { order: 2; grid-column: 2; }
+  .finder .find { margin: 0; }
+  .finder .find ~ .bar .view { order: 0; }
+  /* These scroll sideways, to the edges of the screen. */
+  .scroller { min-width: 0; flex-wrap: nowrap; gap: .4rem; margin: .5rem -1rem; padding: .25rem 1rem; overflow-x: auto; scrollbar-width: none; }
+  .scroller span { flex-wrap: nowrap; }
+  .scroller :is(a, button), .facts span { flex: none; white-space: nowrap; }
+  .finder .filters { order: 1; grid-column: 1 / -1; margin-block: 0; }
+  .strip h2, .finder + * > section:first-child h2 { margin-top: 1.25rem; }
+  [data-view="grid"] :is(.strip .cards, .row-of-cards) { display: flex; gap: .8rem; margin: 0 -1rem; padding: 0 1rem .25rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 1rem; scrollbar-width: none; }
+  [data-view="grid"] .strip .cards li { flex: 0 0 9.5rem; scroll-snap-align: start; }
   [data-view="list"] .cook { flex-basis: 100%; padding-left: 5.9rem; }
 }
 

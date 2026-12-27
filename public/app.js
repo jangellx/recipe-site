@@ -277,6 +277,12 @@ if (choose) {
 }
 
 // The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.
+// On a narrow screen these scroll sideways, so bring the one that's on into view.
+for (const line of document.querySelectorAll(".scroller")) {
+  const on = [...line.querySelectorAll("[aria-current]")].pop();
+  if (on) line.scrollLeft = on.getBoundingClientRect().right - line.getBoundingClientRect().right + 48;
+}
+
 const find = document.querySelector("[data-find]");
 if (find) {
   const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
