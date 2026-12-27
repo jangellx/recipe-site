@@ -344,6 +344,7 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.match(cook, /class="slide cover"[^]*popovertarget="ingredients"[^]*Start Cooking<[^]*id="first"[^]*<h2>Fry<[^]*data-seconds="180"[^>]*>3 to 4 minutes<[^]*<h2>Step 2<[^]*data-check="1 egg"/);
   assert.match(cook, /class="ingredient"/);
   assert.match(cook, /<ul class="jobs"><li>Serve the .*?<\/li><li>Wash the frying pan\.<\/li><\/ul>/);
+  assert.match(cook, /data-sound[^>]*hidden[^>]*>Turn On Sound</);
   assert.match(cook, /data-name="Fry" data-foods="\[&quot;Eggs&quot;\]"/);
   assert.match(cook, new RegExp(`href="${to}\\?size=half" aria-label="Close"[^]*id="first"[^]*href="${to}\\?size=half" aria-label="Close"`));
   assert.doesNotMatch(cook, /ld\+json|<style|style=|onclick/);

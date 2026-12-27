@@ -439,6 +439,8 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
         <div class="bar">
           <button type="button" class="plain unseen" data-go="-1" aria-label="Previous step">‹</button>
           <div class="chips" data-timers></div>
+          {/* Browsers keep a page silent until it's tapped, so one reopened with a timer running needs a tap. */}
+          <button type="button" class="plain" data-sound hidden>Turn On Sound</button>
           <button type="button" class="plain unseen" data-go="1" aria-label="Next step">›</button>
           <button type="button" class="plain" data-full>Full screen</button>
         </div>

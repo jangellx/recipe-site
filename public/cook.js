@@ -103,7 +103,6 @@ document.addEventListener("click", (e) => {
 // It can only ring while this page is open. They're shared by every recipe's Cook page.
 let timers = read("timers", []);
 let chosen = ""; // The one whose buttons are showing
-let quiet = 0; // When the last one that rang started ringing
 const chips = document.querySelector("[data-timers]");
 const panel = document.querySelector("[data-timer]");
 // Ends on a whole second of the clock, so that all the timers change together. That's less than a second early.
@@ -121,28 +120,56 @@ function ago(ms) {
 }
 
 let sound;
+let asked = 0; // When a tap last asked for sound
+let heard = -1; // How far the sound's own clock had got by then
+const soundButton = document.querySelector("[data-sound]");
+const canSound = () => sound?.state === "running";
 // Browsers allow sound only after a tap, so every tap makes sure of it.
-function allowSound() {
+async function allowSound() {
   try {
     if (navigator.audioSession) navigator.audioSession.type = "playback"; // Heard even when the ringer is off
+    // After a call or a locked screen, Safari can say sound is running when its clock has stopped. Only a new one helps.
+    if (canSound() && Date.now() - asked > 1000 && sound.currentTime === heard) {
+      sound.close().catch(() => {});
+      sound = undefined;
+    }
     sound ??= new AudioContext();
-    if (sound.state !== "running") sound.resume().catch(() => {});
+    [asked, heard] = [Date.now(), sound.currentTime];
+    if (!canSound()) await sound.resume();
   } catch {}
 }
-function beep() {
-  if (sound?.state !== "running") return;
-  for (const [i, pitch] of [880, 1175, 880, 1175].entries()) {
-    const at = sound.currentTime + i * 0.18;
-    const tone = sound.createOscillator();
-    const volume = sound.createGain();
-    tone.frequency.value = pitch;
-    volume.gain.setValueAtTime(0.0001, at);
-    volume.gain.exponentialRampToValueAtTime(0.5, at + 0.02);
-    volume.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
-    tone.connect(volume).connect(sound.destination);
-    tone.start(at);
-    tone.stop(at + 0.17);
+// Three soft notes going up, each dying away like a bell's. The higher tone in each fades first, as in a struck bar.
+function chime(to = sound) {
+  for (const [i, pitch] of [784, 1047, 1319].entries()) {
+    const at = to.currentTime + 0.05 + i * 0.22;
+    for (const [times, loud, lasts] of [[1, 0.4, 1.6], [2, 0.1, 0.8], [4, 0.04, 0.25]]) {
+      const tone = to.createOscillator();
+      const volume = to.createGain();
+      tone.frequency.value = pitch * times;
+      volume.gain.setValueAtTime(0.0001, at);
+      volume.gain.exponentialRampToValueAtTime(loud, at + 0.012);
+      volume.gain.exponentialRampToValueAtTime(0.0001, at + lasts);
+      tone.connect(volume).connect(to.destination);
+      tone.start(at);
+      tone.stop(at + lasts);
+    }
   }
+}
+
+// Every 5 seconds for a minute, then every 20, and after 5 minutes it only shows.
+const CALLS = 5 * 60_000;
+let done = 0; // How many had finished, to start over when another does
+let since = 0;
+let chimed = 0;
+function call(ringing) {
+  const now = Date.now();
+  if (ringing.length > done) [since, chimed] = [now, 0];
+  done = ringing.length;
+  const calling = done > 0 && now - since < CALLS;
+  document.body.classList.toggle("calling", calling);
+  if (!calling || !canSound() || now - chimed < (now - since < 60_000 ? 5000 : 20_000) - 100) return;
+  chimed = now;
+  chime();
 }
 
 function start(button) {
@@ -197,18 +224,17 @@ function tick() {
     if (panel.querySelector("small").textContent !== detail) panel.querySelector("small").textContent = detail;
     panel.querySelector("[data-stop]").textContent = over ? "Stop" : "Cancel";
   }
-  if (!ringing.length) quiet = 0;
-  // Rings for two minutes, then only shows.
-  else {
-    const now = Date.now();
-    quiet ||= now;
-    if (now - quiet < 120_000 && now - (tick.last ?? 0) > 1500) {
-      tick.last = now;
-      beep();
-    }
-  }
+  soundButton.hidden = !timers.length || canSound() || !window.AudioContext || Date.now() - asked < 1500;
+  call(ringing);
 }
 
+// A swipe isn't a click, but the end of a touch may count.
+for (const type of ["touchend", "keydown"]) document.addEventListener(type, allowSound, { passive: true });
+// A chime at once, so you know it works and how loud it is.
+soundButton.addEventListener("click", () => allowSound().then(() => {
+  if (canSound()) { chimed = Date.now(); chime(); }
+  tick();
+}));
 document.addEventListener("click", (e) => {
   allowSound();
   const time = e.target.closest("[data-seconds]");
@@ -223,7 +249,6 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-stop]")) {
     timers = timers.filter((o) => o !== t);
     chosen = "";
-    quiet = 0;
     saveTimers();
   } else if (e.target.closest("[data-more]")) {
     t.end = Math.max(t.end, Date.now()) + 60_000;
