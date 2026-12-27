@@ -58,7 +58,10 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   const start = e.target.closest("[data-start]");
   if (!start) return;
-  try { localStorage.removeItem(`cook:${start.pathname}${start.search}`); } catch {}
+  try {
+    localStorage.removeItem(`cook:${start.pathname}${start.search}`);
+    for (const at of [start.pathname + start.search, location.pathname]) localStorage.removeItem(`done:${at}`);
+  } catch {}
 });
 
 // Phone photos are several megabytes. This makes them small enough to keep, and drops where they were taken.
@@ -277,6 +280,38 @@ if (choose) {
 }
 
 // The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.
+// The bullets in a step mark your place in it: tapping one fills it and those before it, and tapping the last filled one
+// empties it. They're kept for one round of cooking, on this device.
+const steps = [...document.querySelectorAll(".jobs")];
+if (steps.length) {
+  const key = `done:${location.pathname}${location.pathname.endsWith("/cook") ? location.search : ""}`;
+  let done = [];
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("done:") && !(JSON.parse(localStorage.getItem(k)).at > Date.now() - 12 * 3600_000)) localStorage.removeItem(k);
+    done = JSON.parse(localStorage.getItem(key))?.done ?? [];
+  } catch {}
+  const show = (step, n) => step.querySelectorAll(".dot").forEach((dot, i) => dot.setAttribute("aria-pressed", i < n));
+  steps.forEach((step, n) => {
+    step.classList.add("marked");
+    [...step.children].forEach((job, i) => {
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "dot";
+      dot.setAttribute("aria-label", "Done to here");
+      job.prepend(dot);
+      job.addEventListener("click", (e) => {
+        // The rest of the line works too, apart from its timers and amounts, or when text is being selected.
+        const on = e.target.closest("a, button, [role]");
+        if (!e.target.closest(".dot") && ((on && job.contains(on)) || String(getSelection()))) return;
+        done[n] = done[n] === i + 1 ? i : i + 1;
+        show(step, done[n]);
+        try { localStorage.setItem(key, JSON.stringify({ done, at: Date.now() })); } catch {}
+      });
+    });
+    show(step, done[n] ?? 0);
+  });
+}
+
 // On a narrow screen these scroll sideways, so bring the one that's on into view.
 for (const line of document.querySelectorAll(".scroller")) {
   const on = [...line.querySelectorAll("[aria-current]")].pop();

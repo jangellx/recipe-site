@@ -77,6 +77,12 @@ li:has(> .change[open]) > :first-child { margin-right: 3.25rem; }
 .steps .jobs { padding-left: 1.1rem; list-style: disc; }
 .steps .jobs li + li { margin-top: .35rem; }
 .steps .jobs li::marker { color: var(--accent); }
+/* With a script, the bullets are circles to tap, filled in down to where you are. What can be tapped is larger. */
+.jobs.marked { list-style: none; }
+.jobs.marked li { position: relative; }
+.dot { position: absolute; top: calc(.5lh - 1.1rem); right: calc(100% - .9rem); width: 2.4rem; height: 2.2rem; min-height: 0; padding: 0; background: none; touch-action: manipulation; }
+.dot::before { content: ""; position: absolute; right: 1.25rem; width: .6em; height: .6em; border: 2px solid var(--accent); border-radius: 50%; }
+.dot[aria-pressed="true"]::before { background: var(--accent); }
 .steps { padding-left: 1.6rem; margin: 0; max-width: 40rem; }
 .steps > li { margin-bottom: 1.1rem; padding-left: .4rem; }
 .steps > li::marker { font-weight: 700; color: var(--accent); }
@@ -118,8 +124,9 @@ input[type="checkbox"] { width: 1.5rem; min-height: 1.5rem; flex: none; accent-c
 
 /* A week is one row, which scrolls sideways when it doesn't fit. */
 .week { margin: 1.5rem 0 .6rem; color: var(--soft); }
-.row-of-cards { display: flex; overflow-x: auto; padding-bottom: .5rem; scroll-snap-type: x proximity; }
-.row-of-cards li { flex: 0 0 11rem; scroll-snap-align: start; }
+/* No scroll snapping: it stops a flick early on iOS. */
+.row-of-cards { display: flex; overflow-x: auto; padding-bottom: .5rem; }
+.row-of-cards li { flex: 0 0 11rem; }
 .done { width: 1.5rem; flex: none; text-align: center; font-weight: 700; color: var(--accent); }
 .found { margin: 0 0 1rem; }
 .sizes { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
@@ -175,6 +182,8 @@ ins { text-decoration: none; font-weight: 600; }
 .start::before { content: ""; order: 1; flex-basis: 100%; margin-top: -.75rem; }
 .start > :not([data-start]) { order: 2; }
 .cook-tip { max-width: 44rem; margin: .75rem auto 2rem; text-align: center; text-wrap: balance; }
+.cook-tip summary { width: fit-content; margin: 0 auto; padding: .5rem; font-size: inherit; font-weight: 400; }
+.cook-tip p { margin: 0; }
 .start + .method { margin-top: 2rem; }
 .cooked-last { margin-top: .6rem; color: var(--soft); }
 .from { margin: .25rem 0 1rem; }
@@ -305,8 +314,8 @@ ins { text-decoration: none; font-weight: 600; }
   .finder .filters { order: 1; grid-column: 1 / -1; margin-block: 0; }
   .filters > span::before { content: ""; flex: none; align-self: center; width: 2px; height: 1.6rem; margin: 0 .5rem; border-radius: 1px; background: var(--line); }
   .strip h2, .finder + * > section:first-child h2 { margin-top: 1.25rem; }
-  [data-view="grid"] :is(.strip .cards, .row-of-cards) { display: flex; gap: .8rem; margin: 0 -1rem; padding: 0 1rem .25rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 1rem; scrollbar-width: none; }
-  [data-view="grid"] .strip .cards li { flex: 0 0 9.5rem; scroll-snap-align: start; }
+  [data-view="grid"] :is(.strip .cards, .row-of-cards) { display: flex; gap: .8rem; margin: 0 -1rem; padding: 0 1rem .25rem; overflow-x: auto; scrollbar-width: none; }
+  [data-view="grid"] .strip .cards li { flex: 0 0 9.5rem; }
   [data-view="list"] .cook { flex-basis: 100%; padding-left: 5.9rem; }
 }
 

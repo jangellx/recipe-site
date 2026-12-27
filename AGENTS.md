@@ -91,7 +91,7 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - It must fit 448 × 364 points without scrolling, for all but the longest steps. Check that against every saved recipe after changing sizes.
 - HomeView's screen has rounded corners that hide what's in the page's bottom corners, so put no buttons there.
 - Only scrolling the page itself makes Safari put its address bar away. That's why the page is taller than the screen on phones and HomeView, with the slides fixed in front of it.
-- `jobs` in `src/recipe.ts` gives each separate job in a step a bullet, here and on the recipe page. It isn't in the JSON-LD. Bullets take more room than a paragraph, so check the fit with and without the timer bar.
+- `jobs` in `src/recipe.ts` gives each separate job in a step a bullet, here and on the recipe page. It isn't in the JSON-LD. `public/app.js` makes the bullets circles that mark your place. Bullets take more room than a paragraph, so check the fit with and without the timer bar.
 - It has no JSON-LD, so that HomeView doesn't put its own cooking view in front of it.
 - A timer is only ever the time it ends. Never count down a number: pages are paused while Safari is in the background. They all count on the clock's whole seconds, so they change together.
 - A timer is named after its food (`src/timer-names.ts`), in a word or two. A general name is better than a wrong one. After changing it, read the names it gives every saved recipe.

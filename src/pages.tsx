@@ -163,7 +163,7 @@ const Week = ({ recipes, zone, open }: { recipes: Card[]; zone: string; open: bo
   const [left, done] = [recipes.filter((r) => !r.done), recipes.filter((r) => r.done)];
   return (
     <>
-      {left.length > 0 ? <Cards recipes={left} zone={zone} row /> : <p>You’ve cooked all of these.</p>}
+      {left.length > 0 ? <Cards recipes={left} zone={zone} row /> : <p>You cooked everything.</p>}
       {done.length > 0 && <details class="cooked" open={open}><summary>Cooked ({done.length})</summary><Cards recipes={done} zone={zone} row /></details>}
     </>
   );
@@ -565,7 +565,12 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
             ? <a class="button plain" href={r.loseit} rel="noreferrer">Open in Lose It!</a>
             : <a class="button plain" href={LOSE_IT} data-lose-it={copiedName(r)}>Copy for Lose It!</a>)}
         </div>
-        {settings.cook_tip && <p class="tip cook-tip"><span class="real-site">To cook from HomeView, open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. </span>Start Cooking works on any device you’re signed in on, such as a propped-up iPad.</p>}
+        {settings.cook_tip && (
+          <details class="tip cook-tip real-site">
+            <summary>To cook from HomeView</summary>
+            <p>Open this page on your iPhone and hold it near the display. Opening it there counts it as cooked. Start Cooking works on any device you’re signed in on, such as a propped-up iPad.</p>
+          </details>
+        )}
         <div class="method">
           <section>
             <div class="sizes">
