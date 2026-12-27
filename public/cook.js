@@ -109,15 +109,12 @@ const panel = document.querySelector("[data-timer]");
 const left = (t) => Math.floor(t.end / 1000) * 1000 - Date.now();
 const saveTimers = () => { write("timers", timers); tick(); };
 
-function clock(ms) {
-  const s = Math.max(0, Math.ceil(ms / 1000));
+function clock(s) {
   const [h, m] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60)];
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
 }
-function ago(ms) {
-  const m = Math.floor(ms / 60_000);
-  return m < 1 ? "Done" : m < 60 ? `Done ${m} min ago` : `Done ${Math.floor(m / 60)} hr ${m % 60} min ago`;
-}
+const toGo = (t) => clock(Math.ceil(left(t) / 1000));
+const since = (t) => clock(Math.floor(-left(t) / 1000));
 
 let sound;
 let asked = 0; // When a tap last asked for sound
@@ -159,15 +156,19 @@ function chime(to = sound) {
 // Every 5 seconds for a minute, then every 20, and after 5 minutes it only shows.
 const CALLS = 5 * 60_000;
 let done = 0; // How many had finished, to start over when another does
-let since = 0;
+let began = 0;
 let chimed = 0;
 function call(ringing) {
   const now = Date.now();
-  if (ringing.length > done) [since, chimed] = [now, 0];
+  if (ringing.length > done) {
+    [began, chimed] = [now, 0];
+    // For VoiceOver, once: the bar itself changes every second.
+    document.querySelector("[data-said]").textContent = `${ringing.at(-1).name}: timer done`;
+  }
   done = ringing.length;
-  const calling = done > 0 && now - since < CALLS;
+  const calling = done > 0 && now - began < CALLS;
   document.body.classList.toggle("calling", calling);
-  if (!calling || !canSound() || now - chimed < (now - since < 60_000 ? 5000 : 20_000) - 100) return;
+  if (!calling || !canSound() || now - chimed < (now - began < 60_000 ? 5000 : 20_000) - 100) return;
   chimed = now;
   chime();
 }
@@ -204,28 +205,28 @@ function tick() {
     chip.dataset.timerId = t.id;
     chip.classList.toggle("ringing", left(t) <= 0);
     chip.firstChild.textContent = t.name;
-    chip.lastChild.textContent = clock(left(t));
+    chip.lastChild.textContent = left(t) > 0 ? toGo(t) : `+${since(t)}`;
   });
   const running = new Set(timers.filter((t) => t.page === page).map((t) => all[t.slide]?.querySelectorAll("[data-seconds]")[t.nth]));
   for (const b of slides.querySelectorAll("[data-seconds]")) b.classList.toggle("running", running.has(b));
-  const shown = ringing.find((t) => t.id === chosen) ?? ringing[0] ?? timers.find((t) => t.id === chosen);
+  const shown = ringing.find((t) => t.id === chosen) ?? ringing.at(-1) ?? timers.find((t) => t.id === chosen);
   panel.hidden = !shown;
   if (shown) {
     const over = left(shown) <= 0;
     panel.dataset.id = shown.id;
     panel.classList.toggle("ringing", over);
     const [text, detail] = [
-      over ? ago(-left(shown)) : `${clock(left(shown))} left`,
+      over ? `Done ${since(shown)} ago` : `${toGo(shown)} left`,
       [shown.name, shown.said, shown.page !== page && shown.title].filter(Boolean).join(", "),
     ];
-    // Said aloud by VoiceOver when it changes, so only when a timer is done.
-    panel.setAttribute("aria-live", over ? "assertive" : "off");
     if (panel.querySelector("strong").textContent !== text) panel.querySelector("strong").textContent = text;
     if (panel.querySelector("small").textContent !== detail) panel.querySelector("small").textContent = detail;
     panel.querySelector("[data-stop]").textContent = over ? "Stop" : "Cancel";
   }
   soundButton.hidden = !timers.length || canSound() || !window.AudioContext || Date.now() - asked < 1500;
   call(ringing);
+  // Pulses that began at different times are lined up, to move as one.
+  for (const a of document.querySelector(".foot").getAnimations({ subtree: true })) if (a.startTime) a.startTime = 0;
 }
 
 // A swipe isn't a click, but the end of a touch may count.

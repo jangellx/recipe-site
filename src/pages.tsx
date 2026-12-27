@@ -431,6 +431,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
         ))}
       </div>
       <div class="foot">
+        <div class="said" data-said aria-live="assertive"></div>
         <div class="timer" data-timer hidden>
           <button type="button" data-step><strong></strong><small></small></button>
           <button type="button" class="plain" data-more>+1 min</button>

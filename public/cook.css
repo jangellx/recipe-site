@@ -68,6 +68,7 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 @media (prefers-reduced-motion: no-preference) {
   .calling :is(.chip, .timer).ringing { animation: glow 1.6s ease-in-out infinite alternate; }
 }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes glow { to { background: color-mix(in srgb, var(--mark) 45%, #fff); } }
 .timer { height: var(--timer); display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; background: var(--panel); }
 .timer > button:first-child { flex: 1; min-width: 0; display: block; padding: 0; background: none; color: inherit; text-align: left; line-height: 1.25; }
