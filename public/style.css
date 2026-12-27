@@ -303,6 +303,7 @@ ins { text-decoration: none; font-weight: 600; }
   .scroller span { flex-wrap: nowrap; }
   .scroller :is(a, button), .facts span { flex: none; white-space: nowrap; }
   .finder .filters { order: 1; grid-column: 1 / -1; margin-block: 0; }
+  .filters > span::before { content: ""; flex: none; align-self: center; width: 2px; height: 1.6rem; margin: 0 .5rem; border-radius: 1px; background: var(--line); }
   .strip h2, .finder + * > section:first-child h2 { margin-top: 1.25rem; }
   [data-view="grid"] :is(.strip .cards, .row-of-cards) { display: flex; gap: .8rem; margin: 0 -1rem; padding: 0 1rem .25rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 1rem; scrollbar-width: none; }
   [data-view="grid"] .strip .cards li { flex: 0 0 9.5rem; scroll-snap-align: start; }
