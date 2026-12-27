@@ -280,36 +280,35 @@ if (choose) {
 }
 
 // The search over the shopping list's recipes. Checked ones always show, so you can see what you've chosen.
-// The bullets in a step mark your place in it: tapping one fills it and those before it, and tapping the last filled one
-// empties it. They're kept for one round of cooking, on this device.
-const steps = [...document.querySelectorAll(".jobs")];
-if (steps.length) {
+// The bullets in the steps mark your place in the recipe: tapping one fills it and all those before it, in earlier steps
+// too, and tapping the last filled one empties it. It's kept for one round of cooking, on this device.
+const bullets = [...document.querySelectorAll(".jobs > li")];
+if (bullets.length) {
   const key = `done:${location.pathname}${location.pathname.endsWith("/cook") ? location.search : ""}`;
-  let done = [];
+  let place = 0; // How many are filled.
   try {
     for (const k of Object.keys(localStorage)) if (k.startsWith("done:") && !(JSON.parse(localStorage.getItem(k)).at > Date.now() - 12 * 3600_000)) localStorage.removeItem(k);
-    done = JSON.parse(localStorage.getItem(key))?.done ?? [];
+    place = JSON.parse(localStorage.getItem(key))?.place ?? 0;
   } catch {}
-  const show = (step, n) => step.querySelectorAll(".dot").forEach((dot, i) => dot.setAttribute("aria-pressed", i < n));
-  steps.forEach((step, n) => {
-    step.classList.add("marked");
-    [...step.children].forEach((job, i) => {
-      const dot = document.createElement("button");
-      dot.type = "button";
-      dot.className = "dot";
-      dot.setAttribute("aria-label", "Done to here");
-      job.prepend(dot);
-      job.addEventListener("click", (e) => {
-        // The rest of the line works too, apart from its timers and amounts, or when text is being selected.
-        const on = e.target.closest("a, button, [role]");
-        if (!e.target.closest(".dot") && ((on && job.contains(on)) || String(getSelection()))) return;
-        done[n] = done[n] === i + 1 ? i : i + 1;
-        show(step, done[n]);
-        try { localStorage.setItem(key, JSON.stringify({ done, at: Date.now() })); } catch {}
-      });
+  const dots = bullets.map((bullet, i) => {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "dot";
+    dot.setAttribute("aria-label", "Done to here");
+    bullet.parentElement.classList.add("marked");
+    bullet.prepend(dot);
+    bullet.addEventListener("click", (e) => {
+      // The rest of the line works too, apart from its timers and amounts, or when text is being selected.
+      const on = e.target.closest("a, button, [role]");
+      if (!e.target.closest(".dot") && ((on && bullet.contains(on)) || String(getSelection()))) return;
+      place = place === i + 1 ? i : i + 1;
+      show();
+      try { localStorage.setItem(key, JSON.stringify({ place, at: Date.now() })); } catch {}
     });
-    show(step, done[n] ?? 0);
+    return dot;
   });
+  const show = () => dots.forEach((dot, i) => dot.setAttribute("aria-pressed", i < place));
+  show();
 }
 
 // On a narrow screen these scroll sideways, so bring the one that's on into view.
