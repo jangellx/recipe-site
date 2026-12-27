@@ -106,7 +106,8 @@ let chosen = ""; // The one whose buttons are showing
 let quiet = 0; // When the last one that rang started ringing
 const chips = document.querySelector("[data-timers]");
 const panel = document.querySelector("[data-timer]");
-const left = (t) => t.end - Date.now();
+// Ends on a whole second of the clock, so that all the timers change together. That's less than a second early.
+const left = (t) => Math.floor(t.end / 1000) * 1000 - Date.now();
 const saveTimers = () => { write("timers", timers); tick(); };
 
 function clock(ms) {
@@ -146,10 +147,14 @@ function beep() {
 
 function start(button) {
   const { seconds } = button.dataset;
-  const slide = all.indexOf(button.closest(".slide"));
+  const step = button.closest(".slide");
+  const slide = all.indexOf(step);
+  // A step can say the same time twice, so each goes by its place.
+  const nth = [...step.querySelectorAll("[data-seconds]")].indexOf(button);
+  const name = JSON.parse(step.dataset.foods ?? "[]")[nth] ?? step.dataset.name;
   const said = button.textContent;
-  const same = timers.find((t) => t.page === page && t.slide === slide && t.said === said);
-  if (!same) timers.push({ id: String(Date.now()) + Math.random(), end: Date.now() + seconds * 1000, page, slide, said, name: button.closest(".slide").dataset.name, title: document.title });
+  const same = timers.find((t) => t.page === page && t.slide === slide && t.nth === nth);
+  if (!same) timers.push({ id: String(Date.now()) + Math.random(), end: Date.now() + seconds * 1000, page, slide, nth, said, name, title: document.title });
   chosen = same?.id ?? "";
   saveTimers();
 }
@@ -174,9 +179,8 @@ function tick() {
     chip.firstChild.textContent = t.name;
     chip.lastChild.textContent = clock(left(t));
   });
-  for (const b of slides.querySelectorAll("[data-seconds]")) {
-    b.classList.toggle("running", timers.some((t) => t.page === page && t.said === b.textContent && all[t.slide]?.contains(b)));
-  }
+  const running = new Set(timers.filter((t) => t.page === page).map((t) => all[t.slide]?.querySelectorAll("[data-seconds]")[t.nth]));
+  for (const b of slides.querySelectorAll("[data-seconds]")) b.classList.toggle("running", running.has(b));
   const shown = ringing.find((t) => t.id === chosen) ?? ringing[0] ?? timers.find((t) => t.id === chosen);
   panel.hidden = !shown;
   if (shown) {
@@ -266,5 +270,8 @@ function comeBack() {
 document.addEventListener("visibilitychange", comeBack);
 addEventListener("pageshow", comeBack);
 document.addEventListener("click", stayOn);
-setInterval(tick, 250);
+// Just after each quarter of a second by the clock, so the seconds change on time and evenly.
+(function again() {
+  setTimeout(() => { again(); tick(); }, 255 - (Date.now() % 250));
+})();
 comeBack();

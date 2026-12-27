@@ -341,6 +341,7 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
   assert.equal(cook.match(/<section class="slide/g).length, 3);
   assert.match(cook, /class="slide cover"[^]*popovertarget="ingredients"[^]*Start Cooking<[^]*id="first"[^]*<h2>Fry<[^]*data-seconds="180"[^>]*>3 to 4 minutes<[^]*<h2>Step 2<[^]*data-check="1 egg"/);
   assert.match(cook, /class="ingredient"/);
+  assert.match(cook, /data-name="Fry" data-foods="\[&quot;Eggs&quot;\]"/);
   assert.match(cook, new RegExp(`href="${to}\\?size=half" aria-label="Close"[^]*id="first"[^]*href="${to}\\?size=half" aria-label="Close"`));
   assert.doesNotMatch(cook, /ld\+json|<style|style=|onclick/);
   assert.equal(cook.match(/data-finish/g).length, 1, "only on the last step");

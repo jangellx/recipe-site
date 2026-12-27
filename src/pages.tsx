@@ -18,6 +18,7 @@ import { byAisle } from "./aisles";
 import { MealPicture } from "./meal-picture";
 import { SETTINGS, type Settings } from "./settings.ts";
 import { toConvection, usesOven } from "./convection";
+import { countTimes, timerNames } from "./timer-names.ts";
 import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
 import { TYPES, stepsToText, toJsonLd, toSlides, type Recipe, type Step } from "./recipe";
@@ -382,7 +383,8 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
   const { r } = asShown(recipe, changes, swaps, convection, size, units);
   const slides = r.steps.flatMap((s, n) => {
     const name = s.title || `Step ${n + 1}`;
-    return toSlides([{ ...s, title: name }]).map((slide) => ({ ...slide, name }));
+    const names = timerNames(s, r.title);
+    return toSlides([{ ...s, title: name }]).map((slide) => ({ ...slide, name, timers: names.splice(0, countTimes(slide.text)) }));
   });
   return (
     <Layout title={r.title} cooking head={<><link rel="stylesheet" href="/cook.css" /><script type="module" src="/cook.js"></script></>}>
@@ -403,7 +405,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           </div>
         </section>
         {slides.map((s, i) => (
-          <section class={withoutOthers(s.text).length > (s.image ? 150 : 250) ? "slide long" : "slide"} id={i ? undefined : "first"} data-name={s.name}>
+          <section class={withoutOthers(s.text).length > (s.image ? 150 : 250) ? "slide long" : "slide"} id={i ? undefined : "first"} data-name={s.name} data-foods={s.timers.length ? JSON.stringify(s.timers) : undefined}>
             <div class="slide-top">
               <a class="button plain round" href={back} aria-label="Close" title="Close"><Cross /></a>
               <h2>{s.title}<small>{i + 1} of {slides.length}</small></h2>

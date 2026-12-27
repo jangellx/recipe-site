@@ -24,7 +24,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/uploads.ts` | Photos you add yourself |
 | `src/read-photo.ts`, `public/pictures.js` | Reads a recipe from photos, with Workers AI, and cuts out the pictures on the pages |
 | `public/straighten.js`, `public/edges.js` | Flattens a tilted or curved page, and finds a printed picture's edges |
-| `src/times.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
+| `src/times.ts`, `src/timer-names.ts`, `public/cook.js`, `public/cook.css` | The Cook page and its timers |
 | `src/nutrition.ts`, `src/loseit.ts` | Calories and the rest, and the Lose It! button |
 | `demo/`, `scripts/demo.ts` | The demo: the same site, run by a service worker in the visitor's browser |
 | `migrations/` | The database |
@@ -92,7 +92,8 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - HomeView's screen has rounded corners that hide what's in the page's bottom corners, so put no buttons there.
 - Only scrolling the page itself makes Safari put its address bar away. That's why the page is taller than the screen on phones and HomeView, with the slides fixed in front of it.
 - It has no JSON-LD, so that HomeView doesn't put its own cooking view in front of it.
-- A timer is only ever the time it ends. Never count down a number: pages are paused while Safari is in the background.
+- A timer is only ever the time it ends. Never count down a number: pages are paused while Safari is in the background. They all count on the clock's whole seconds, so they change together.
+- A timer is named after its food (`src/timer-names.ts`), in a word or two. A general name is better than a wrong one. After changing it, read the names it gives every saved recipe.
 - For a range such as "8 to 10 minutes", the timer is the shorter time.
 
 ## Nutrition
