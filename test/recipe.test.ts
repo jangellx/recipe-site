@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanSourceUrl, guessType, importRecipe, ldJsonFromHtml, parseDuration, stepsToText, textToSteps, toJsonLd, toSlides, type Recipe, tidyIngredient } from "../src/recipe.ts";
+import { cleanSourceUrl, guessType, importRecipe, ldJsonFromHtml, parseDuration, stepsToText, textToSteps, toJsonLd, toSlides, jobs, type Recipe, tidyIngredient } from "../src/recipe.ts";
 
 const page = (recipe: object) => [JSON.stringify({ "@context": "https://schema.org", "@type": "Recipe", name: "Test", recipeIngredient: ["1 egg"], recipeInstructions: ["Boil."], ...recipe })];
 const get = (recipe: object, servings = "") => importRecipe(page(recipe), "https://example.com/r", servings)!;
@@ -148,4 +148,13 @@ test("a long step's pieces are named after it", () => {
 
 test("footnote marks are dropped from ingredients", () => {
   assert.deepEqual(["1 jar salsa verde ($2.92****)", "1 can beans (rinsed, $0.94***)", "2 cups flour*", "1 lb beef (lean)*"].map(tidyIngredient), ["1 jar salsa verde", "1 can beans (rinsed)", "2 cups flour", "1 lb beef (lean)"]);
+});
+
+test("a step's separate jobs are told apart, with short finishing sentences kept where they belong", () => {
+  assert.deepEqual(jobs("Halve the pear lengthwise, then slice it. Quarter the lime. Peel 2 cloves of garlic; grate into a paste."), ["Halve the pear lengthwise, then slice it.", "Quarter the lime.", "Peel 2 cloves of garlic; grate into a paste."]);
+  assert.deepEqual(jobs("Drizzle the beets with oil. Toss to coat. Roast 20 minutes. Remove from the oven. Serve the beets. Enjoy!"), ["Drizzle the beets with oil. Toss to coat.", "Roast 20 minutes. Remove from the oven.", "Serve the beets. Enjoy!"]);
+  assert.deepEqual(jobs("Bake for 20 minutes. Cool for 5 minutes."), ["Bake for 20 minutes.", "Cool for 5 minutes."], "a time stays easy to find");
+  assert.deepEqual(jobs("Add 2 tbsp. Butter goes in last."), ["Add 2 tbsp. Butter goes in last."]);
+  assert.deepEqual(jobs("Add the oats (Stir them first. Then shake.) and mix."), ["Add the oats (Stir them first. Then shake.) and mix."]);
+  assert.deepEqual(jobs("Mix."), ["Mix."]);
 });

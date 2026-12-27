@@ -247,7 +247,7 @@ export function importRecipe(blocks: string[], pageUrl: string, servings = ""): 
 const MAX_SLIDE = 240;
 
 function sentences(text: string): string[] {
-  const parts = text.split(/(?<=[.!?]["”)]?)\s+(?=["“(]?[A-Z\d])/);
+  const parts = text.split(/(?<=[.!?]["”)]?\*?)\s+(?=["“(*]?[A-Z\d])/);
   const out: string[] = [];
   for (const part of parts) {
     const prev = out.at(-1);
@@ -274,6 +274,25 @@ export function toSlides(steps: Step[]): Step[] {
     // Named after the step they're part of, so the pieces don't pass for steps of their own.
     return slides.map((t, i) => ({ title: slides.length > 1 ? `${title || `Step ${n + 1}`} (${i + 1} of ${slides.length})` : title, text: t, ...(step.image && { image: step.image }) }));
   });
+}
+
+// "Toss to coat." and "Transfer to a bowl." finish the job before them.
+const FOLLOWS = /^(?:enjoy\b|(?:let )?[a-z]+(?: (?:and|or) [a-z]+)? (?:to|in|into|until|from|with|off|on|onto|aside|back|well|thoroughly|completely|again)\b)/i;
+const LONGEST_FOLLOW = 45;
+
+/** The separate jobs in a step, for bullets: a sentence each, except short ones that only finish the one before. */
+export function jobs(text: string): string[] {
+  const out: string[] = [];
+  for (const s of sentences(text)) {
+    const last = out.at(-1);
+    const said = withoutOthers(s).replace(/[\u0000-\u001f]/g, "");
+    // One with a number is likely a time or a heat, which should be easy to find.
+    const follows = said.length <= LONGEST_FOLLOW && !/\d/.test(said) && FOLLOWS.test(said);
+    const open = last && last.split("(").length > last.split(")").length;
+    if (last && (follows || open)) out[out.length - 1] = `${last} ${s}`;
+    else out.push(s);
+  }
+  return out;
 }
 
 const iso = (minutes: number | null) => (minutes ? `PT${minutes}M` : undefined);

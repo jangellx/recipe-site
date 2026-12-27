@@ -99,7 +99,7 @@ A step's photo comes from the recipe data's `HowToStep.image`, or from Blue Apro
 
 ## The Cook page
 
-HomeView's own cooking view leaves out step photos and bold, so `/r/<id>/cook` is one of ours, for any device. It opens on the recipe's photo, with buttons for the ingredients and to start. Then there's a step per slide, swiped sideways, with a checklist of ingredients always a tap away. Swiping is plain scrolling (`public/cook.css`). `public/cook.js` keeps your place and what's checked for 12 hours, on that device. The recipe's Start Cooking button begins again from the first page, with nothing checked.
+HomeView's own cooking view leaves out step photos and bold, so `/r/<id>/cook` is one of ours, for any device. It opens on the recipe's photo, with buttons for the ingredients and to start. Then there's a step per slide, swiped sideways. A step that holds several jobs has a bullet for each, and there's a checklist of ingredients always a tap away. Swiping is plain scrolling (`public/cook.css`). `public/cook.js` keeps your place and what's checked for 12 hours, on that device. The recipe's Start Cooking button begins again from the first page, with nothing checked.
 
 A step's photo fills the screen when it's tapped. The button on it puts photos above the steps, at their full width, and the text scrolls over them. That's remembered on each device.
 

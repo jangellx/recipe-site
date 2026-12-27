@@ -21,7 +21,7 @@ import { toConvection, usesOven } from "./convection";
 import { countTimes, timerNames } from "./timer-names.ts";
 import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
-import { TYPES, stepsToText, toJsonLd, toSlides, type Recipe, type Step } from "./recipe";
+import { TYPES, jobs, stepsToText, toJsonLd, toSlides, type Recipe, type Step } from "./recipe";
 
 export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string; loseit: string };
 export type Card = Pick<Saved, "id" | "title" | "source_url" | "image" | "type" | "total_minutes" | "created_at" | "favorite" | "add_count"> & { calories?: number | null; cooked: number; delivery?: string | null; cycle?: string | null; done?: number | null; score?: number };
@@ -373,6 +373,12 @@ const PhotoPlace = () => (
     <path class="to-side" d="M14.5 6h5A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 14.5 6ZM3 8h6M3 12h6M3 16h4" />
   </svg>
 );
+/** A step on the Cook page. One that holds several jobs has a bullet for each, so your place is easy to find again. */
+const Jobs = ({ text }: { text: string }) => {
+  const each = jobs(text);
+  return each.length > 1 ? <ul class="jobs">{each.map((j) => <li><Changed text={j} timers /></li>)}</ul> : <p><Changed text={text} timers /></p>;
+};
+
 const Cross = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
 
 /**
@@ -411,12 +417,12 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
               <h2>{s.title}<small>{i + 1} of {slides.length}</small></h2>
               <button type="button" class="round" popovertarget="ingredients" aria-label="Ingredients" title="Ingredients"><ListIcon /></button>
             </div>
-            {s.image ? <div class="with-photo"><p><Changed text={s.text} timers /></p>
+            {s.image ? <div class="with-photo"><Jobs text={s.text} />
               <div class="step-photo">
                 <a href={s.image} data-enlarge aria-label="Enlarge the photo"><img src={s.image} alt="" /></a>
                 <button type="button" class="round" data-move aria-label="Photo above the step" title="Move the photo" aria-pressed="false"><PhotoPlace /></button>
               </div>
-            </div> : <p><Changed text={s.text} timers /></p>}
+            </div> : <Jobs text={s.text} />}
             {/* public/app.js takes this away on HomeView, where opening the recipe already counted. */}
             {i === slides.length - 1 && !cooked && (
               <form method="post" action={`/r/${r.id}/cooked`} class="finish" data-finish><input type="hidden" name="back" value={back} /><button class="plain">Mark as Cooked</button></form>

@@ -71,7 +71,7 @@ document.addEventListener("change", (e) => {
 const viewer = document.querySelector("#viewer");
 const PEEK = 5.5; // How much of a step shows under a tall photo, in rems. Pulling down shows the rest of the photo.
 function peek(slide) {
-  const text = slide.querySelector(".with-photo p");
+  const text = slide.querySelector(".with-photo :is(p, .jobs)");
   if (!text || !document.body.classList.contains("photo-top")) return;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   slide.scrollTop = 0;

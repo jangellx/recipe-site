@@ -9,9 +9,15 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 .slides { position: fixed; inset: 0; height: 100dvh; display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .slides::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; min-width: 0; height: calc(100% - var(--foot)); overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 max(1.1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left)); }
-.slide:not(.cover) p { margin: 0; font-size: 1.35rem; line-height: 1.42; }
+.slide:not(.cover) :is(p, .jobs) { margin: 0; font-size: 1.35rem; line-height: 1.42; }
+/* Closer lines and a smaller photo make up for the room bullets take. */
+.slide:not(.cover) .jobs { padding: 0 0 0 .85em; line-height: 1.28; }
+.jobs li + li { margin-top: .2em; }
+.jobs li::marker { color: var(--accent); }
 .slide.long:not(.cover) p { font-size: 1.15rem; }
+.slide.long:not(.cover) .jobs { font-size: 1.1rem; }
 .with-photo { display: grid; grid-template-columns: 1fr 38%; gap: 1rem; align-items: start; }
+.with-photo:has(.jobs) { grid-template-columns: 1fr 32%; gap: .8rem; }
 .cooking .with-photo:has(img[hidden]) { display: block; }
 .with-photo:has(img[hidden]) .step-photo { display: none; }
 .step-photo { position: relative; }
@@ -101,9 +107,10 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
   .slide-top h2 { font-size: 1.2rem; }
   .slide-top { padding: 1rem 0; }
   body.cooking { --top: 4.75rem; }
-  .slide:not(.cover) p { font-size: 2.15rem; line-height: 1.36; }
-  .slide.long:not(.cover) p { font-size: 1.85rem; }
-  .with-photo { grid-template-columns: 1fr 42%; gap: 1.8rem; }
+  .slide:not(.cover) :is(p, .jobs) { font-size: 2.15rem; line-height: 1.36; }
+  .slide.long:not(.cover) :is(p, .jobs) { font-size: 1.85rem; }
+  .with-photo, .with-photo:has(.jobs) { grid-template-columns: 1fr 42%; gap: 1.8rem; }
+  .jobs li + li { margin-top: .4em; }
   .chip span { max-width: 9rem; }
   .can-fill [data-full] { display: inline-flex; }
 }
@@ -116,7 +123,9 @@ body.cooking { --timer: 0rem; --bar: 0rem; --edge: 0px; --top: 3.95rem; --foot: 
 .photo-top .with-photo:not(:has(img[hidden])) { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
 .photo-top .step-photo { order: -1; position: sticky; top: var(--top); }
 .photo-top .with-photo img { aspect-ratio: auto; height: auto; max-height: calc(100dvh - var(--foot) - 4.5rem); }
-.photo-top .with-photo p { position: relative; z-index: 1; margin: 0 -.5rem; padding: .7rem .5rem 0; border-radius: 1rem 1rem 0 0; background: var(--page); }
+.photo-top .with-photo p { padding-left: .5rem; }
+.photo-top .slide .with-photo .jobs { padding-left: 1.35em; }
+.photo-top .with-photo :is(p, .jobs) { position: relative; z-index: 1; margin: 0 -.5rem; padding-top: .7rem; padding-right: .5rem; border-radius: 1rem 1rem 0 0; background: var(--page); }
 
 /*
  * Safari puts its address bar away when the page is scrolled down, and there's no other way to ask. So the page is taller
