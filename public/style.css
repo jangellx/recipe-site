@@ -70,9 +70,13 @@ li:has(> .change[open]) > :first-child { margin-right: 3.25rem; }
 .change[open] summary { position: absolute; top: .3rem; right: 0; color: var(--accent); }
 .change input { width: 100%; }
 .change form + form { margin-top: 1rem; }
+.steps :is(p, .jobs) { margin: 0; }
+.steps .jobs { padding-left: 1.1rem; list-style: disc; }
+.steps .jobs li + li { margin-top: .35rem; }
+.steps .jobs li::marker { color: var(--accent); }
 .steps { padding-left: 1.6rem; margin: 0; max-width: 40rem; }
-.steps li { margin-bottom: 1.1rem; padding-left: .4rem; }
-.steps li::marker { font-weight: 700; color: var(--accent); }
+.steps > li { margin-bottom: 1.1rem; padding-left: .4rem; }
+.steps > li::marker { font-weight: 700; color: var(--accent); }
 @media (min-width: 46rem) {
   .intro, .method { grid-template-columns: 1fr 1fr; align-items: start; }
   .method { display: grid; grid-template-columns: 1fr 1.8fr; gap: 0 3rem; }

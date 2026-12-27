@@ -373,10 +373,10 @@ const PhotoPlace = () => (
     <path class="to-side" d="M14.5 6h5A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 14.5 6ZM3 8h6M3 12h6M3 16h4" />
   </svg>
 );
-/** A step on the Cook page. One that holds several jobs has a bullet for each, so your place is easy to find again. */
-const Jobs = ({ text }: { text: string }) => {
+/** A step's text. One that holds several jobs has a bullet for each, so your place is easy to find again. */
+const Jobs = ({ text, timers }: { text: string; timers?: boolean }) => {
   const each = jobs(text);
-  return each.length > 1 ? <ul class="jobs">{each.map((j) => <li><Changed text={j} timers /></li>)}</ul> : <p><Changed text={text} timers /></p>;
+  return each.length > 1 ? <ul class="jobs">{each.map((j) => <li><Changed text={j} timers={timers} /></li>)}</ul> : <p><Changed text={text} timers={timers} /></p>;
 };
 
 const Cross = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>;
@@ -417,12 +417,12 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
               <h2>{s.title}<small>{i + 1} of {slides.length}</small></h2>
               <button type="button" class="round" popovertarget="ingredients" aria-label="Ingredients" title="Ingredients"><ListIcon /></button>
             </div>
-            {s.image ? <div class="with-photo"><Jobs text={s.text} />
+            {s.image ? <div class="with-photo"><Jobs text={s.text} timers />
               <div class="step-photo">
                 <a href={s.image} data-enlarge aria-label="Enlarge the photo"><img src={s.image} alt="" /></a>
                 <button type="button" class="round" data-move aria-label="Photo above the step" title="Move the photo" aria-pressed="false"><PhotoPlace /></button>
               </div>
-            </div> : <Jobs text={s.text} />}
+            </div> : <Jobs text={s.text} timers />}
             {/* public/app.js takes this away on HomeView, where opening the recipe already counted. */}
             {i === slides.length - 1 && !cooked && (
               <form method="post" action={`/r/${r.id}/cooked`} class="finish" data-finish><input type="hidden" name="back" value={back} /><button class="plain">Mark as Cooked</button></form>
@@ -593,7 +593,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
             </div>
             {oven && convection && <p class="tip">Oven temperatures are 25°F (about 15°C) lower than the original. Times are the same, so start checking a little early.</p>}
             <ol class="steps">
-              {r.steps.map((s) => <li>{s.image ? <div class="step"><div>{s.title && <h3>{s.title}</h3>}<Changed text={s.text} /></div><img src={s.image} alt="" loading="lazy" /></div> : <>{s.title && <h3>{s.title}</h3>}<Changed text={s.text} /></>}</li>)}
+              {r.steps.map((s) => <li>{s.image ? <div class="step"><div>{s.title && <h3>{s.title}</h3>}<Jobs text={s.text} /></div><img src={s.image} alt="" loading="lazy" /></div> : <>{s.title && <h3>{s.title}</h3>}<Jobs text={s.text} /></>}</li>)}
             </ol>
           </section>
         </div>

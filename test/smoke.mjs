@@ -336,7 +336,9 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
 {
   const form = { title: `Cook ${tag}`, type: "Main", ingredients: "2 eggs\n4 tbsp butter", steps: "# Fry\nMelt the butter, then fry the eggs for 3 to 4 minutes.\nServe the eggs. Wash the frying pan.", source_url: "" };
   const to = (await go("/new", { form })).headers.get("location").split("?")[0];
-  assert.match(await (await go(`${to}?size=half`)).text(), new RegExp(`href="${to}/cook\\?size=half"`));
+  const half = await (await go(`${to}?size=half`)).text();
+  assert.match(half, new RegExp(`href="${to}/cook\\?size=half"`));
+  assert.match(half, /<ol class="steps">[^]*<li><ul class="jobs"><li>Serve the .*?<\/li><li>Wash the frying pan\.<\/li><\/ul>/);
   const cook = await (await go(`${to}/cook?size=half`)).text();
   assert.equal(cook.match(/<section class="slide/g).length, 3);
   assert.match(cook, /class="slide cover"[^]*popovertarget="ingredients"[^]*Start Cooking<[^]*id="first"[^]*<h2>Fry<[^]*data-seconds="180"[^>]*>3 to 4 minutes<[^]*<h2>Step 2<[^]*data-check="1 egg"/);
