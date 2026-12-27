@@ -558,7 +558,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
           </nav>
         )}
         <div class="start">
-          <a class="button" data-start href={link(size, units).replace(`/r/${r.id}`, `/r/${r.id}/cook`)}>Start Cooking</a>
+          <a class="button" data-start href={link(size, units).replace(`/r/${r.id}`, `/r/${r.id}/cook`)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>Start Cooking</a>
           {!cooked.just && <form method="post" action={`/r/${r.id}/cooked`}><input type="hidden" name="back" value={link(size, units)} /><button class="plain">Mark as Cooked</button></form>}
           {/* public/app.js copies the name before it opens the app. */}
           {settings.lose_it && (r.loseit

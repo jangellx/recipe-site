@@ -154,5 +154,7 @@ After changing it, import it on an iPhone or simulator, look at every step for b
 
 ## Style
 
+- Solid pills are only for buttons that do something. Things to pick from (filters, sizes, versions of a dish) are squarer, with an outline on the one that's on.
+- A row that could wrap on a phone gets `scroller`, which makes it one line that scrolls sideways.
 - Plain words in the interface, and small functions. Comments say why, not what.
 - Work out sizes, units, amounts in steps, convection and swaps as a page is shown. Never save the result over the recipe.
