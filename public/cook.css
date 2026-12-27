@@ -75,7 +75,7 @@ body.cooking { --tint: #4b5f66; --timer: 0rem; --bar: 0rem; --edge: 0px; --tabs:
 .dishes > * { flex: 1 0 3.2rem; max-height: 9rem; min-height: 0; padding: .4rem 0; display: flex; align-items: center; justify-content: center; border-radius: .7rem; }
 .dishes [data-tab] { background: color-mix(in srgb, var(--tint) 24%, var(--page)); color: var(--text); overflow: hidden; }
 .dishes [aria-current] { background: var(--tint); color: #fff; }
-.dishes span { max-height: 100%; writing-mode: vertical-rl; rotate: 180deg; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; line-height: 1.3; }
+.dishes span { max-height: 100%; writing-mode: vertical-rl; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; line-height: 1.3; }
 .dishes a { flex: 0 0 2.75rem; color: var(--accent); border: 1px solid var(--line); }
 .dishes [data-dismiss], .picking .dishes [data-another] { display: none; }
 .picking .dishes [data-dismiss] { display: flex; flex: 0 0 2.75rem; width: 2.75rem; border-radius: 50%; }
@@ -125,8 +125,8 @@ body:not(.picking) .browse { visibility: hidden; translate: -100%; }
 @media (prefers-reduced-motion: no-preference) {
   :is(.several, .picking).calling :is(.chip, .timer, .dishes button).ringing { animation: call 1.1s ease-in-out infinite alternate; }
 }
-/* The words change at once: halfway between, they could not be read. */
-@keyframes call { 35% { color: #fff; } 36% { color: #16272d; } to { background: color-mix(in srgb, var(--tint) 18%, #fff); color: #16272d; } }
+/* Only ever darker, so the white words can be read throughout. */
+@keyframes call { to { background: color-mix(in srgb, var(--tint) 50%, #000); } }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes glow { to { background: color-mix(in srgb, var(--mark) 45%, #fff); } }
 .timer { height: var(--timer); display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; background: var(--panel); }
