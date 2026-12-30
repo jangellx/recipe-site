@@ -105,7 +105,12 @@ input[type="checkbox"] { width: 1.5rem; min-height: 1.5rem; flex: none; accent-c
   .search:has(select) button { display: none; } /* Return searches, and changing the order applies by itself. */
 }
 @media (max-height: 30rem) { .intro img, .intro .meal { max-height: 9rem; } }
-.description { white-space: pre-line; margin: 1rem 0; }
+.description { margin: 1rem 0; }
+.description :is(p, ul, ol) { margin: 0; }
+.description :is(p, ul, ol) + * { margin-top: .7em; }
+.description :is(ul, ol) { padding-left: 1.3em; }
+.description li + li { margin-top: .25em; }
+.description a { pointer-events: auto; }
 .description summary { list-style: none; font-weight: 400; }
 .description summary::-webkit-details-marker { display: none; }
 @media (min-width: 40.01rem) { .description summary { pointer-events: none; } }
@@ -294,7 +299,7 @@ ins { text-decoration: none; font-weight: 600; }
   .start { column-gap: .5rem; margin-top: 1.25rem; }
   .start .plain { padding-inline: .8rem; }
   .description summary { cursor: pointer; }
-  .description:not([open]) summary span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .description:not([open]) summary div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .description summary::after { content: "More"; display: block; color: var(--accent); font-weight: 600; }
   .description[open] summary::after { content: "Less"; }
 

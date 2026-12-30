@@ -38,7 +38,7 @@ A rich weeknight dinner that comes together in **one pan**.
 
 Enjoy! Would you like me to suggest a side dish?`);
   assert.equal(r.title, "Creamy Tuscan Chicken");
-  assert.equal(r.description, "A rich weeknight dinner that comes together in one pan.\n\nNotes:\nUse sun-dried tomatoes in oil.");
+  assert.equal(r.description, "A rich weeknight dinner that comes together in **one pan**.\n\nNotes:\n- Use sun-dried tomatoes in oil.");
   assert.deepEqual([r.prep_minutes, r.cook_minutes, r.total_minutes, r.servings, r.type], [10, 25, 35, "4 servings", "Main"]);
   assert.deepEqual(r.ingredients, [
     "4 boneless, skinless chicken breasts (for the Chicken)", "1 tbsp olive oil (for the Chicken)",
@@ -126,7 +126,7 @@ test("times", () => {
 
 test("italic lines, serving ranges and lead-ins that end with a period", () => {
   const r = recipeFromText("# Soup\n*Silky and warming.*\n- **Serves:** 4–6\n## Ingredients\n* 1 leek\n## Steps\n1. **Roast the leek.** Heat the oven to 400°F.\n2. Stir. Then rest it for a while.");
-  assert.equal(r.description, "Silky and warming.");
+  assert.equal(r.description, "*Silky and warming.*");
   assert.equal(r.servings, "4–6 servings");
   assert.deepEqual(r.ingredients, ["1 leek"]);
   assert.deepEqual(r.steps, [{ title: "Roast the leek", text: "Heat the oven to 400°F." }, { title: "", text: "Stir. Then rest it for a while." }]);
@@ -161,4 +161,17 @@ test("labels in front of the ingredients", () => {
   // Names first, or only a line or two that happen to look like it.
   for (const same of [["Flour 2 cups", "Butter 1/2 cup", "Eggs 2 large", "Sugar 1 cup packed"], ["Juice of 1 lemon", "Zest of 2 limes", "Leaves of 3 sprigs thyme"],
     ["1 cup flour", "Salt 1 pinch sea salt", "2 eggs", "1 cup oats"], ["Flour: 2 cups, sifted", "Butter: 4 oz, cold", "Milk: 1 cup"]]) assert.deepEqual(list(same), same);
+});
+
+test("headings run into the steps", () => {
+  const steps = (lines: string[]) => recipeFromText(`Cookies\nIngredients\n1 egg\nSteps\n${lines.join("\n")}`).steps;
+  const run = ["Mix the dry ingredients In a small bowl, whisk the flour.", "Chill the dough Cover the bowl. Chilling helps.", "Cool Let the cookies cool completely."];
+  assert.deepEqual(steps(run), [
+    { title: "Mix the dry ingredients", text: "In a small bowl, whisk the flour." },
+    { title: "Chill the dough", text: "Cover the bowl. Chilling helps." },
+    { title: "Cool", text: "Let the cookies cool completely." },
+  ]);
+  for (const same of [["Heat the Dutch oven until hot.", "Add the Parmesan and stir well.", "Serve with Greek yogurt on top."], [run[0], "Bake for 10 minutes.", "Eat them warm.", run[2]]]) {
+    assert.deepEqual(steps(same).map((s) => s.text), same);
+  }
 });

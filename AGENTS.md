@@ -20,6 +20,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
 | `src/convert.ts` | The weight or volume an amount changes to when it's tapped |
 | `src/changes.ts` | Your own ingredient changes, on a recipe or the shopping list |
+| `src/markdown.ts` | The Markdown a description may have. The JSON-LD gets it without its marks |
 | `src/settings.ts` | What the Settings page turns on and off |
 | `src/uploads.ts` | Photos you add yourself |
 | `src/read-photo.ts`, `public/pictures.js` | Reads a recipe from photos, with Workers AI, and cuts out the pictures on the pages |

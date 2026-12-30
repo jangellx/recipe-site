@@ -37,6 +37,8 @@ After that, `npm run deploy` publishes changes. For any other Wrangler command t
 
 `src/paste.ts` reads recipes pasted as text, such as an LLM's answer in Markdown. It's a best guess, so it opens in the edit form and saves nothing until you do.
 
+A description can have Markdown of its own: bullets, numbers, headings, bold, italics and links (`src/markdown.ts`). HomeView gets it without the marks.
+
 ## Recipes from photos
 
 Up to six photos of a cookbook's pages or a recipe card are read by a model on Cloudflare's Workers AI, which [doesn't keep what it's sent or train on it](https://developers.cloudflare.com/workers-ai/platform/data-usage/). It opens in the edit form beside the photos, with a warning to check it, and nothing is saved until you do. The browser also sends enlarged parts of the page, because small fractions are misread without them. The free allowance is enough for about two hundred pages a day.

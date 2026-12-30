@@ -26,6 +26,8 @@ const plain = (s: string) => s
   .replace(/\s+/g, " ")
   .trim();
 
+const PICTURES = /^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u; // Emoji in front of a line
+
 const FRACTIONS: Record<string, number> = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
 
 function amount(s: string): number {
@@ -95,6 +97,18 @@ function withoutLabels(list: string[]): string[] {
   });
 }
 
+// How a step's own first sentence starts, as opposed to a name such as Parmesan.
+const STARTS = "In|On|To|With|Using|While|When|Once|After|Before|If|As|For|Now|Then|Next|Meanwhile|Gradually|Slowly|Gently|Carefully|Finally|Immediately|Lightly|Add|Arrange|Bake|Beat|Blend|Boil|Bring|Brown|Brush|Chill|Chop|Coat|Combine|Continue|Cook|Cool|Cover|Cream|Cut|Dice|Divide|Drain|Drizzle|Drop|Fill|Flip|Fold|Fry|Garnish|Grease|Grill|Heat|Knead|Ladle|Lay|Let|Line|Lower|Make|Marinate|Mash|Melt|Mix|Pat|Peel|Place|Pour|Preheat|Press|Pulse|Put|Reduce|Refrigerate|Remove|Repeat|Rest|Return|Rinse|Roast|Roll|Rub|Sauté|Scoop|Sear|Season|Serve|Set|Shape|Sift|Simmer|Slice|Spoon|Spread|Sprinkle|Start|Stir|Strain|Take|Taste|Toast|Top|Toss|Transfer|Turn|Warm|Wash|Whisk|Wipe|Work|Wrap|You|Your";
+const LABELED = new RegExp(`^(\\p{Lu}[^.,:;!?\\d]{2,60}?)\\s+((?:${STARTS})\\s.{10,})$`, "u");
+
+/** "Chill the dough Cover the bowl…" has a heading run into it, as copied text can. Only when most of the steps do. */
+function withHeadings(steps: Step[]): Step[] {
+  const read = steps.map((s) => (s.title ? null : s.text.match(LABELED)));
+  const found = read.filter(Boolean).length;
+  if (found < 3 || found < steps.length * 0.7) return steps;
+  return steps.map((s, i) => (read[i] ? { ...s, title: read[i][1], text: read[i][2] } : s));
+}
+
 export function recipeFromText(input: string): Recipe {
   const text = input.replace(/\r\n?/g, "\n");
   // Some assistants answer with recipe data rather than prose.
@@ -120,7 +134,7 @@ export function recipeFromText(input: string): Recipe {
   let gap = false; // Whether there's been a blank line since the last one kept
   // Lines of the introduction run on, since they may only be wrapped. Notes are often lists.
   const write = (body: string) => {
-    if (section === "intro") intro += (intro && (gap ? "\n\n" : " ")) + body;
+    if (section === "intro") intro += (intro && (gap ? "\n\n" : /^(-|###|\d+\.) /.test(body) ? "\n" : " ")) + body;
     else notes += (notes && (gap ? "\n\n" : "\n")) + body;
     gap = false;
   };
@@ -143,9 +157,10 @@ export function recipeFromText(input: string): Recipe {
         title = "";
       }
       numbered ||= number;
-    } else write(body);
+    } else write(formatted);
   };
   let leadIsBold = false;
+  let formatted = ""; // The line with its Markdown, which descriptions can show
 
   for (const [i, line] of lines.entries()) {
     gap ||= spaced.has(i);
@@ -158,7 +173,8 @@ export function recipeFromText(input: string): Recipe {
     if (!rest && !number) continue;
     const allBold = /^(\*\*|__)[^*_]+\1:?$/.test(rest);
     leadIsBold = /^(\*\*|__)[^*_]+([.:]\1|\1:)/.test(rest);
-    const body = plain(rest).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
+    const body = plain(rest).replace(PICTURES, "");
+    formatted = (hashes ? "### " : bullet ? "- " : number ? `${number}. ` : "") + rest.replace(PICTURES, "");
     if (!body || CHAT.test(body) && !hashes && section !== "ingredients" && !number) continue;
 
     const item = Boolean(bullet || number);
@@ -171,7 +187,7 @@ export function recipeFromText(input: string): Recipe {
     if (section === "steps" && r.steps.length && !item && AFTER.test(body) && body.length <= 80 && !/\.$/.test(body)) {
       section = "notes";
       title = "";
-      write(body);
+      write(formatted);
       continue;
     }
     if (head && !(inline && head[0] === "ingredients" && readFacts(body, r))) {
@@ -179,7 +195,7 @@ export function recipeFromText(input: string): Recipe {
       group = title = "";
       const extra = name!.match(/\((.+)\)$/);
       if (extra) readFacts(extra[1], r);
-      if (section === "notes" && !/^(notes?|tips?)$/i.test(name!)) write(inline ? body : `${name}:`);
+      if (section === "notes" && !/^(notes?|tips?)$/i.test(name!)) write(inline ? formatted : `${name}:`);
       else if (inline) add(inline, false, false);
       continue;
     }
@@ -199,6 +215,7 @@ export function recipeFromText(input: string): Recipe {
 
   r.description = [intro, notes && `Notes:\n${notes}`].filter(Boolean).join("\n\n");
   r.ingredients = withoutLabels(r.ingredients);
+  r.steps = withHeadings(r.steps);
   r.nutrition = caloriesIn(text);
   r.type ||= guessType("", r.title);
   return r;

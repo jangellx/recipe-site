@@ -1,4 +1,5 @@
 import { LOSE_IT } from "./loseit.ts";
+import { blocks, inline, withoutMarkdown } from "./markdown.ts";
 import { nutritionList } from "./nutrition.ts";
 import { MOST_PAGES, type Picture } from "./read-photo.ts";
 import { isUpload } from "./uploads.ts";
@@ -500,8 +501,20 @@ export const PickPage = ({ recipes }: { recipes: ToCook[] }) => (
 /** `usual` is the variant the recipe is saved as: the one you ordered. */
 /** On a narrow screen a long one is cut to two lines, and tapping it shows the rest. */
 const Description = ({ text }: { text: string }) => text.length > 140
-  ? <details class="description"><summary><span>{text}</span></summary></details>
-  : <p class="description">{text}</p>;
+  ? <details class="description"><summary><div><Markdown text={text} /></div></summary></details>
+  : <div class="description"><Markdown text={text} /></div>;
+
+const Marked = ({ text }: { text: string }) => (
+  <>{inline(text).map((p) => (typeof p === "string" ? p : "bold" in p ? <strong>{p.bold}</strong> : "italic" in p ? <em>{p.italic}</em> : <a href={p.to} rel="noopener noreferrer">{p.link}</a>))}</>
+);
+const Markdown = ({ text }: { text: string }) => (
+  <>{blocks(text).map((b) => {
+    if (b.kind === "heading") return <p><strong><Marked text={b.text} /></strong></p>;
+    if (b.kind === "text") return <p>{b.lines.map((l, i) => <>{i > 0 && <br />}<Marked text={l} /></>)}</p>;
+    const items = b.items.map((item) => <li><Marked text={item} /></li>);
+    return b.kind === "bullets" ? <ul>{items}</ul> : <ol start={b.start}>{items}</ol>;
+  })}</>
+);
 
 export function RecipePage({ recipe, usual, changes, swaps, versions, version, settings, size, units, origin, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; changes: LineChange[]; swaps: Swap[]; versions: Version[]; version: string; settings: Settings; size: string; units: string; origin: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
   const { convection } = settings;
@@ -519,7 +532,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
     ...r,
     image: whole(r.image) ?? "",
     title: [r.title, [variant && r.variants.find((v) => v.id === variant)?.name, size && SIZES[size].label].filter(Boolean).join(", ")].filter(Boolean).join(" (") + (variant || size ? ")" : ""),
-    description: [r.notes && `My notes: ${r.notes}`, ...swaps.map((s) => `${changeText(s)} ${s.note}`.trim()), r.description].filter(Boolean).join("\n\n"),
+    description: [r.notes && `My notes: ${r.notes}`, ...swaps.map((s) => `${changeText(s)} ${s.note}`.trim()), withoutMarkdown(r.description)].filter(Boolean).join("\n\n"),
     ingredients: r.ingredients.map((i) => spokenIngredient(plainAmounts(i))),
     steps: r.steps.map((s) => ({ ...s, image: whole(s.image), text: plainAmounts(onlyNew(s.text)) })),
   };
@@ -754,7 +767,7 @@ export function EditPage({ recipe, draft, same = [], text, photo, zone = "UTC" }
           <small>One per line. Start a line with # to give the next step a heading. Write times out, like “simmer for 10 minutes”, and HomeView offers a timer. Long steps are split up for you.{recipe?.steps.some((s) => s.image) && " Photos stay with their steps unless you rewrite them."}</small>
           <textarea name="steps" rows={14} required>{r && stepsToText(r.steps)}</textarea>
         </label>
-        <label>Description<textarea name="description" rows={3}>{r?.description}</textarea></label>
+        <label>Description<small>Markdown works here: start a line with - for a bullet or # for a heading, and put **two asterisks** around bold words.</small><textarea name="description" rows={5}>{r?.description}</textarea></label>
         {draft && photo && photo.pages.length > 0 && <PagePictures steps={draft.steps} found={photo.found} keep={Boolean(r?.image)} />}
         <PhotoInput name="photo" label={r?.image ? "Replace the photo" : "Add a photo"} image={r?.image} />
         <label>Or a photo’s web address<input name="image" type="url" value={isUpload(r?.image) ? "" : r?.image} /></label>

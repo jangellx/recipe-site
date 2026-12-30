@@ -334,10 +334,12 @@ assert.equal((await go("/?quick=1&source=blueapron")).status, 200);
 
 // The Cook page: a slide for each step, with timers, a checklist, and nothing for HomeView's own view.
 {
-  const form = { title: `Cook ${tag}`, type: "Main", ingredients: "2 eggs\n4 tbsp butter", steps: "# Fry\nMelt the butter, then fry the eggs for 3 to 4 minutes.\nServe the eggs. Wash the frying pan.", source_url: "" };
+  const form = { title: `Cook ${tag}`, type: "Main", ingredients: "2 eggs\n4 tbsp butter", steps: "# Fry\nMelt the butter, then fry the eggs for 3 to 4 minutes.\nServe the eggs. Wash the frying pan.", source_url: "", description: "**Quick** <i>eggs</i>:\n- Soft\n- Crisp" };
   const to = (await go("/new", { form })).headers.get("location").split("?")[0];
   const half = await (await go(`${to}?size=half`)).text();
   assert.match(half, new RegExp(`href="${to}/cook\\?size=half"`));
+  assert.match(half, /<strong>Quick<\/strong> &lt;i&gt;eggs&lt;\/i&gt;:<\/p><ul><li>Soft<\/li><li>Crisp<\/li><\/ul>/);
+  assert.match(half, /"description":"Quick \\u003ci>eggs\\u003c\/i>:\\n\\n• Soft\\n• Crisp"/);
   assert.match(half, /<ol class="steps">[^]*<li><ul class="jobs"><li>Serve the .*?<\/li><li>Wash the frying pan\.<\/li><\/ul>/);
   const cook = await (await go(`${to}/cook?size=half`)).text();
   assert.equal(cook.match(/<section class="slide/g).length, 3);
