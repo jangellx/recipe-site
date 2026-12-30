@@ -85,6 +85,10 @@ Where a line gives both volume and weight, only one shows (`?units=weight`, `src
 
 Tap a dotted amount, in the ingredients or the steps, to switch it between volume and weight; tap again to switch back. If the recipe gives only one, the other is an estimate, "about 120 g", from what a cup of that ingredient weighs (`src/convert.ts`). Ingredients whose weight isn't known, or varies too much, can't be tapped.
 
+## Salted or unsalted butter
+
+Tap the butter in a recipe, in the ingredients or the steps, to switch between salted and unsalted; tap again to switch back. The recipe's salt changes to match, on the page, in the steps, on HomeView and on the shopping list. `src/butter.ts` works it out each time, taking a stick of salted butter to have about ¼ teaspoon of salt. Brands vary, so it's only a guide. Your choice is remembered for each recipe, which itself isn't changed. A recipe that only says "butter" is taken to mean unsalted.
+
 ## Amounts in the steps
 
 "Add the cream" is shown as "Add the cream (¼ cup)", on the page and on HomeView. `src/amounts.ts` works it out from the ingredients each time and never saves it, so every recipe has it, in the size and units being shown. The page also has each ingredient in bold, and salt and pepper even when they aren't listed; HomeView gets plain text, as its recipe data has no way to say bold. Where it can't tell which ingredient a step means, or how much of it, it adds nothing.

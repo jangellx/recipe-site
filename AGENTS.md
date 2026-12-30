@@ -19,6 +19,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/shopping.ts`, `src/aisles.ts` | The shopping list |
 | `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
 | `src/convert.ts` | The weight or volume an amount changes to when it's tapped |
+| `src/butter.ts` | Salted or unsalted butter, and the salt to go with it |
 | `src/changes.ts` | Your own ingredient changes, on a recipe or the shopping list |
 | `src/markdown.ts` | The Markdown a description may have. The JSON-LD gets it without its marks |
 | `src/settings.ts` | What the Settings page turns on and off |
@@ -78,6 +79,7 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - After changing it, read what it does to every saved recipe and variant, at each size. Real wording varies more than the tests do.
 - Do it before `applySwaps`, which is always last.
 - `withChanges` goes first, before the size, since a change is written for the recipe's original size. It finds its line by the original text, so editing the recipe drops a change that no longer fits.
+- `withButter` goes next, also before the size. Only the choice is saved (`butter` in `recipes`). A stick is taken to have ¼ teaspoon of salt, and what's worked out from it always says "about". Flavored butters and nut butters aren't butter there: add lookalikes to `test/butter.test.ts`.
 - A changed name goes into the steps only where it clearly means that ingredient: not "cream the butter", nor "olive oil" for olives. Add lookalikes to `test/changes.test.ts`.
 
 ## Weight and volume

@@ -48,6 +48,28 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") remeasure(e);
 });
 
+// Switching the butter changes the ingredients and steps where they are. public/cook.js does the same on its page.
+async function switchButter(form) {
+  const res = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
+  const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  if (!res.ok || !doc.querySelector("#butter")) throw new Error(res.status);
+  return doc;
+}
+const butterFailed = () => alert("Couldn’t switch the butter. Check your connection, or sign in again.");
+document.addEventListener("submit", async (e) => {
+  if (!e.target.matches("[data-butter]") || document.body.matches(".cooking")) return;
+  e.preventDefault();
+  const nth = [...document.querySelectorAll(".switch")].indexOf(e.submitter);
+  try {
+    document.querySelector(".method").replaceWith((await switchButter(e.target)).querySelector(".method"));
+    readyRecipe(false);
+    document.querySelectorAll(".switch")[nth]?.focus({ preventScroll: true });
+  } catch {
+    delete e.target.dataset.sent;
+    butterFailed();
+  }
+});
+
 // Starting to cook begins at the first page with nothing checked. Reloading the Cook page, or coming back to it, keeps
 // your place, which public/cook.js saves under the page's address.
 document.addEventListener("click", (e) => {

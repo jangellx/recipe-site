@@ -6,6 +6,7 @@ import { currentSession, endSession, isOwner, now, safeNext, startSession } from
 import { VERSION, findGone, findVariantChanges, loadSaved, readOrder, saveOrder } from "./deliveries";
 import { fetchPage } from "./fetch-page";
 import { TYPES, cleanSourceUrl, httpsUrl, importRecipe, ldJsonFromHtml, textToSteps, toLines, type Recipe } from "./recipe";
+import { withButter } from "./butter";
 import { loseItLink } from "./loseit";
 import { readNutrition } from "./nutrition";
 import { recipeFromText } from "./paste";
@@ -201,7 +202,7 @@ async function showRecipe(c: Context<App>, cook: boolean) {
   ]);
   const days = dates.results.map((d: { date: string }) => d.date);
   const version = old.results.some((v: { id: string }) => v.id === c.req.query("version")) ? c.req.query("version")! : "";
-  const shown = version ? { ...recipe, nutrition: {}, ...(await getVersion(c, recipe.id, version)), variants: [] } : chooseVariant(recipe, c.req.query("variant") ?? "");
+  const shown = version ? { ...recipe, nutrition: {}, ...(await getVersion(c, recipe.id, version)), variants: [], butter: "" } : chooseVariant(recipe, c.req.query("variant") ?? "");
   const active = activeSwaps(swaps.results as Swap[], days, localDate(now(), timeZone(c)));
   const changes = version ? [] : changesFor(own.results, shown.variant);
   const settings = readSettings(setting.results);
@@ -426,6 +427,16 @@ app.post("/convection", async (c) => {
   return backTo(c, form, String(form.get("id")), "oven");
 });
 
+/** Which butter you're using, from tapping it. None is what the recipe calls for. */
+app.post("/r/:id/butter", async (c) => {
+  const id = c.req.param("id");
+  const form = await c.req.formData();
+  const using = String(form.get("using") ?? "");
+  await c.env.DB.prepare("UPDATE recipes SET butter = ? WHERE id = ?").bind(using === "salted" || using === "unsalted" ? using : "", id).run();
+  const back = safeNext(String(form.get("back") ?? ""), new URL(c.req.url).origin);
+  return c.redirect([`/r/${id}`, `/r/${id}/cook`].includes(back.split("?")[0]) ? back : `/r/${encodeURIComponent(id)}`, 303);
+});
+
 app.post("/r/:id/notes", async (c) => {
   const id = c.req.param("id");
   const form = await c.req.formData();
@@ -551,7 +562,7 @@ app.get("/shopping", async (c) => {
     const made = withChanges(saved, changes);
     const before = scaleRecipe(saved, r.size).ingredients;
     const lines = made.lines.map((l) => ({ ...l, id: r.id, variant: saved.variant, own: saved.variant === r.variant, changed: changes.some((ch) => ch.list && ch.original === l.was && ch.replacement === l.now), sized: r.size !== "" }));
-    const recipe = applySwaps(scaleRecipe(made.recipe, r.size), activeSwaps(of<Swap>(swaps.results), of<{ date: string }>(dates.results).map((d) => d.date), today));
+    const recipe = applySwaps(scaleRecipe(withButter(made.recipe, saved.butter).recipe, r.size), activeSwaps(of<Swap>(swaps.results), of<{ date: string }>(dates.results).map((d) => d.date), today));
     return { ...recipe, ingredients: recipe.ingredients.map(onlyNew), lines, instead: lines.map((l, n) => (l.now === l.was ? "" : before[n])), size: r.size, chosen: r.chosen };
   });
   return c.html(<ShoppingPage chosen={recipes} items={shoppingList(recipes)} all={all.results} list={view.results[0]?.shopping_list === 1} lastSize={last.results[0]?.value ?? ""} zone={timeZone(c)} choosing={by === "choose" || (by !== "list" && !recipes.length)} />);

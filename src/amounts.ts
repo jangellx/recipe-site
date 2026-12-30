@@ -12,7 +12,7 @@ import { chooseUnits } from "./units.ts";
 const [OPEN, CLOSE] = ["\u0004", "\u0005"];
 // And around an ingredient's name. A swap can take one of a pair with it, so a lone one is ignored.
 const [NAME, NAMED] = ["\u0006", "\u0007"];
-export const plainAmounts = (text: string) => text.replace(/\u0008[^\u0005\u000f]*/g, "").replace(/[\u0004-\u0007\u000e\u000f]/g, "");
+export const plainAmounts = (text: string) => text.replace(/\u0008[^\u0005\u000f]*/g, "").replace(/[\u0004-\u0007\u000e-\u0011]/g, "");
 /** The text in pieces, for making the ingredients bold. What's in them can still have other marks. */
 export const namePieces = (text: string) =>
   text.split(/(\u0006[^\u0006\u0007]*\u0007)/).map((s) => (/^\u0006.*\u0007$/s.test(s) ? { name: s.slice(1, -1) } : s.replace(/[\u0006\u0007]/g, ""))).filter(Boolean);
@@ -57,6 +57,8 @@ type Item = {
   names: string[][]; ends: Set<string>[]; amount: string; divided: boolean;
   /** The line it's from, and the other measurement that line gives, if it does. */
   line: string; own: string;
+  /** The recipe only says about how much. */
+  about: boolean;
   /** Counted, such as 2 eggs, not measured. */
   counted: boolean;
   /** How much is left, from 1 to 0, or null once that can't be told. */
@@ -68,9 +70,11 @@ function readIngredient(raw: string, units: string): Item | null {
   if (NOT_FOOD.test(line)) return null;
   const lead = LEADING.exec(line);
   const trail = lead ? null : TRAILING.exec(line);
-  const amount = (lead?.[1] ?? trail?.[2] ?? "").trim();
+  // What src/butter.ts writes when salted butter has it all.
+  const none = /^no\s+(?=(?:\p{L}+\s+)*salt$)/iu.exec(line);
+  const amount = none ? "none" : (lead?.[1] ?? trail?.[2] ?? "").trim();
   // "Boneless, Skinless Chicken Breasts" needs what's after its comma; "butter, softened" doesn't.
-  let rest = (lead?.[2] ?? trail?.[1] ?? line).replace(/\([^()]*\)/g, " ").replace(/^((?:\w+(?:less|-in|-on|-free)),\s*)+/i, (s) => s.replace(/,/g, " "));
+  let rest = (lead?.[2] ?? trail?.[1] ?? line.slice(none?.[0].length ?? 0)).replace(/\([^()]*\)/g, " ").replace(/^((?:\w+(?:less|-in|-on|-free)),\s*)+/i, (s) => s.replace(/,/g, " "));
   rest = rest.replace(/^(?:extra[- ])?(?:small|medium|large|heaping|scant)\s+/i, "");
   const divided = /\bdivided\b|\bplus (?:more|extra)\b/i.test(line);
   rest = rest.replace(/[,;:].*$/, "").replace(/\s+(?:for|to|plus|from|at|cut|beaten|mixed)\s.*$/i, "");
@@ -84,7 +88,7 @@ function readIngredient(raw: string, units: string): Item | null {
     if (name[i] === "powder" && name[i - 1] === "cocoa") all.add("cocoa");
     return all;
   });
-  return { line: (lead?.[2] ?? trail?.[1] ?? "").trim(), own: given(raw, units), names, ends, amount: /\p{L}|\d|[^\s\w]/u.test(amount) ? amount : "", divided, counted: new RegExp(`^${NUMBER}$`, "iu").test(amount), left: 1, spent: 0, prepared: -1, done: false };
+  return { line: (lead?.[2] ?? trail?.[1] ?? "").trim(), own: given(raw, units), names, ends, about: /^about\s/i.test(line), amount: /\p{L}|\d|[^\s\w]/u.test(amount) ? amount : "", divided, counted: new RegExp(`^${NUMBER}$`, "iu").test(amount), left: 1, spent: 0, prepared: -1, done: false };
 }
 
 /** How well some words name an ingredient: none, or more for each word they share. */
@@ -235,8 +239,9 @@ function tell(amount: string, by: number): string {
 /** The amount to add, with what tapping it shows. `lead` is any words before it. */
 function telling(item: Item, amount: string, by: number, lead = ""): string {
   const told = tell(amount, by);
+  if (item.about && !/^a /.test(told)) lead += "about ";
   const other = amount === item.amount && item.own ? tell(item.own, by) : estimate(told, item.line);
-  return withOther(lead + told, other && lead + other);
+  return withOther(lead + told, other && lead + other.replace(item.about ? /^about / : /^$/, ""));
 }
 
 /**

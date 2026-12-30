@@ -79,7 +79,8 @@ export function shoppingList(recipes: Listed[]): Item[] {
   const groups = new Map<string, { sort: string; lines: string[]; from: Set<string>; instead: string[]; sources: ListLine[]; parts: NonNullable<ReturnType<typeof read>>[] }>();
   for (const { title, ingredients, lines, instead } of recipes) {
     for (const [n, raw] of ingredients.entries()) {
-      const line = chooseUnits(raw, "").replace(/\s*\((?:for the half, )?beat 1, use about [^()]*\)/g, ""); // You buy the whole egg
+      if (/^no\s+(?:\p{L}+\s+)*salt$/iu.test(raw)) continue; // The butter has it, says src/butter.ts
+      const line = chooseUnits(raw.replace(/^about\s+(?=.*\bsalt$)/i, ""), "").replace(/\s*\((?:for the half, )?beat 1, use about [^()]*\)/g, ""); // You buy the whole egg
       const part = read(line);
       const key = part?.key ?? line.toLowerCase();
       const group = groups.get(key) ?? { sort: `${key.split(" ").at(-1)} ${key}`, lines: [], from: new Set(), parts: [], instead: [], sources: [] };

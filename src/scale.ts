@@ -135,7 +135,7 @@ export function scaleIngredient(line: string, by: number): string {
     const high = b ? parse(b) * by : low;
     return show(low, metric) + (b ? joiner + show(high, metric) : "") + gap + (unit ? plural(unit, high) : "");
   }).replace(/(^|\+ )(\d+|[^\w\s]|\d+ [^\w\s])( (?:extra[- ])?(?:large |medium |small )?)(egg yolk|egg white|egg|garlic clove|carrot|onion|lemon|lime)s?\b(?! (?:yolk|white|juice|zest|powder|wash|noodle|roll|substitute))/gi,
-    (_, lead, n, size, noun) => lead + n + size + noun + (parse(n) > 1 ? "s" : "") + partEgg(n, noun)).replace(/^a pinch (?=\p{L})(?!of\b)/u, "a pinch of ");
+    (_, lead, n, size, noun) => lead + n + size + noun + (parse(n) > 1 ? "s" : "") + partEgg(n, noun)).replace(/^(?:about )?a pinch (?=\p{L})(?!of\b)/u, "a pinch of ");
 }
 
 /** "Makes 16" is 8 at half size. What's in brackets, such as "(1 cup each)", stays. */

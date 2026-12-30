@@ -1,4 +1,5 @@
 import { LOSE_IT } from "./loseit.ts";
+import { butterIn, butterPieces, markButter, markButterStep, withButter } from "./butter.ts";
 import { blocks, inline, withoutMarkdown } from "./markdown.ts";
 import { nutritionList } from "./nutrition.ts";
 import { MOST_PAGES, type Picture } from "./read-photo.ts";
@@ -24,7 +25,7 @@ import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
 import { TYPES, jobs, stepsToText, toJsonLd, toSlides, type Recipe, type Step } from "./recipe";
 
-export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string; loseit: string };
+export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string; loseit: string; butter: string };
 export type Card = Pick<Saved, "id" | "title" | "source_url" | "image" | "type" | "total_minutes" | "created_at" | "favorite" | "add_count"> & { calories?: number | null; cooked: number; delivery?: string | null; cycle?: string | null; done?: number | null; score?: number };
 export type Session = { id: string; device: string; created_at: number; last_seen_at: number };
 
@@ -299,11 +300,23 @@ const Swapped = ({ text, timers }: { text: string; timers?: boolean }) => (
 /** Amounts that can be tapped to measure the other way, which public/app.js does. */
 const Measured = ({ text, timers }: { text: string; timers?: boolean }) => (
   <>{amountPieces(text).map((a) => {
-    if (typeof a === "string") return timers ? <Timed text={a} /> : a;
+    if (typeof a === "string") return <Buttered text={a} timers={timers} />;
     const said = a.other ? <span data-other={a.other}>{a.amount}</span> : a.amount;
     return a.added ? <b class="amount">{said}</b> : said;
   })}</>
 );
+/** Butter that can be tapped to switch between salted and unsalted. The button sends SwitchButter's form. */
+const Buttered = ({ text, timers }: { text: string; timers?: boolean }) => (
+  <>{butterPieces(text).map((p) => (typeof p !== "string" ? <button form="butter" class="switch" title="Salted or unsalted">{p.butter}</button> : timers ? <Timed text={p} /> : p))}</>
+);
+/** `now` is the butter that's showing, if it can be switched, and `other` is what to save to switch it. */
+type Butter = { now: string; other: string; note: string };
+const SwitchButter = ({ id, butter, back }: { id: string; butter: Butter; back: string }) => (butter.now ? (
+  <form id="butter" method="post" action={`/r/${id}/butter`} data-butter>
+    <input type="hidden" name="using" value={butter.other} /><input type="hidden" name="back" value={back} />
+    {butter.note && <p class="tip" role="status">{butter.note}</p>}
+  </form>
+) : null);
 /** Times as buttons that start a timer, which public/cook.js does. */
 const Timed = ({ text }: { text: string }) => (
   <>{timePieces(text).map((t) => (typeof t === "string" ? t : <button type="button" class="time" data-seconds={String(t.seconds)} aria-label={`Start a timer: ${t.text}`}>{t.text}</button>))}</>
@@ -313,18 +326,23 @@ const Changed = ({ text, timers }: { text: string; timers?: boolean }) => (
   <>{namePieces(text).map((p) => (typeof p === "string" ? <Swapped text={p} timers={timers} /> : <b class="ingredient"><Swapped text={p.name} /></b>))}</>
 );
 
-/** The recipe in the size and units asked for, with your own changes and what Blue Apron replaced. */
+/** The recipe in the size and units asked for, with your own changes, the butter you're using and what Blue Apron replaced. */
 function asShown(saved: Saved, changes: LineChange[], swaps: Swap[], convection: boolean, size: string, units: string) {
-  const { recipe, lines } = withChanges(saved, changes);
+  const { recipe: changed, lines } = withChanges(saved, changes);
+  const { recipe, now: using, salt, note } = withButter(changed, saved.butter, size);
+  const calls = butterIn(changed.ingredients)?.calls;
+  const butter = { now: using ?? "", other: using !== calls ? "" : using === "salted" ? "unsalted" : "salted", note };
   const before = scaleRecipe(saved, size).ingredients.map((i) => chooseUnits(i, units));
   const scaled = scaleRecipe(recipe, size);
   const amounts = withAmounts(recipe, size, units, applySwaps(recipe, swaps).ingredients.map(onlyNew));
   const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps);
   const ingredients = r.ingredients.map((i, n) => {
     const now = markIngredient(i, n < scaled.ingredients.length ? given(scaled.ingredients[n], units) : "");
-    return lines[n] && lines[n].now !== lines[n].was ? mark(before[n], onlyNew(now)) : now;
+    const shown = n === salt || (lines[n] && lines[n].now !== lines[n].was) ? mark(before[n], onlyNew(now)) : now;
+    return using ? markButter(shown) : shown;
   });
-  return { scaled, lines, r: { ...r, ingredients } };
+  const steps = using ? r.steps.map((s) => ({ ...s, text: markButterStep(s.text, note && using ? using : "") })) : r.steps;
+  return { scaled, lines, butter, r: { ...r, ingredients, steps } };
 }
 
 const Check = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
@@ -390,7 +408,7 @@ const Cross = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
  * that view isn't offered here. `back` is the recipe's page. Swiping is scrolling; the rest is public/cook.js.
  */
 export function CookPage({ recipe, changes, swaps, convection, size, units, back, cooked }: { recipe: Saved; changes: LineChange[]; swaps: Swap[]; convection: boolean; size: string; units: string; back: string; cooked: boolean }) {
-  const { r } = asShown(recipe, changes, swaps, convection, size, units);
+  const { r, butter } = asShown(recipe, changes, swaps, convection, size, units);
   const slides = r.steps.flatMap((s, n) => {
     const name = s.title || `Step ${n + 1}`;
     const names = timerNames(s, r.title);
@@ -467,6 +485,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           <h2>{r.title}<small>Ingredients</small></h2>
         </div>
         <ul class="checklist">{r.ingredients.map((i) => <li><label><input type="checkbox" data-check={plainAmounts(onlyNew(i))} /><span><Changed text={i} /></span></label></li>)}</ul>
+        <SwitchButter id={r.id} butter={butter} back={back.replace(`/r/${r.id}`, `/r/${r.id}/cook`)} />
         <p><a class="button plain" href="/cook" data-another><Plus />Another Recipe</a></p>
       </div>
       {/* Not a popover: the tabs and timers beside it still work. */}
@@ -518,7 +537,7 @@ const Markdown = ({ text }: { text: string }) => (
 
 export function RecipePage({ recipe, usual, changes, swaps, versions, version, settings, size, units, origin, cooked, onList, deliveries, from, zone }: { recipe: Saved; usual: string; changes: LineChange[]; swaps: Swap[]; versions: Version[]; version: string; settings: Settings; size: string; units: string; origin: string; cooked: { times: number; last: number | null; just: boolean }; onList: boolean; deliveries: string[]; from?: string; zone: string }) {
   const { convection } = settings;
-  const { scaled, lines, r } = asShown(recipe, changes, swaps, convection, size, units);
+  const { scaled, lines, butter, r } = asShown(recipe, changes, swaps, convection, size, units);
   const oven = usesOven(recipe.steps);
   const variant = r.variant === usual ? "" : r.variant;
   const at = versions.findIndex((v) => v.id === version);
@@ -532,7 +551,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
     ...r,
     image: whole(r.image) ?? "",
     title: [r.title, [variant && r.variants.find((v) => v.id === variant)?.name, size && SIZES[size].label].filter(Boolean).join(", ")].filter(Boolean).join(" (") + (variant || size ? ")" : ""),
-    description: [r.notes && `My notes: ${r.notes}`, ...swaps.map((s) => `${changeText(s)} ${s.note}`.trim()), withoutMarkdown(r.description)].filter(Boolean).join("\n\n"),
+    description: [r.notes && `My notes: ${r.notes}`, ...swaps.map((s) => `${changeText(s)} ${s.note}`.trim()), butter.note, withoutMarkdown(r.description)].filter(Boolean).join("\n\n"),
     ingredients: r.ingredients.map((i) => spokenIngredient(plainAmounts(i))),
     steps: r.steps.map((s) => ({ ...s, image: whole(s.image), text: plainAmounts(onlyNew(s.text)) })),
   };
@@ -637,6 +656,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
                 {lines[n] && !version && <Change lines={[{ ...lines[n], id: r.id, variant: r.variant, own: r.variant === usual, changed: lines[n].now !== lines[n].was, sized: size !== "" }]} back={link(size, units)} />}
               </li>
             ))}</ul>
+            {!version && <SwitchButter id={r.id} butter={butter} back={link(size, units)} />}
             {onList ? <p class="to-list"><a href="/shopping">On your shopping list</a></p> : (
               <form method="post" action="/shopping/add" class="to-list">
                 <input type="hidden" name="id" value={r.id} /><input type="hidden" name="size" value={size} /><input type="hidden" name="variant" value={variant} /><input type="hidden" name="back" value={link(size, units)} />

@@ -162,8 +162,12 @@ const parked = new Map();
 async function load(to) {
   const res = await fetch(to);
   const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  if (!res.ok) throw new Error(res.status);
+  return readPage(doc);
+}
+function readPage(doc) {
   const from = doc.querySelector(".slides");
-  if (!res.ok || !from) throw new Error(res.status);
+  if (!from) throw new Error("Not a recipe");
   return { fresh: true, title: doc.title, cook: from.dataset.cook, slides: [...from.children], list: [...doc.querySelector("#ingredients").children] };
 }
 let turn = 0; // Only the last tab tapped opens, however long each takes
@@ -199,6 +203,36 @@ async function change(to) {
   tick();
   return true;
 }
+// Switching the butter changes the recipe where it is, with your place, checks and timers as they were.
+document.addEventListener("submit", async (e) => {
+  if (!e.target.matches("[data-butter]")) return;
+  e.preventDefault();
+  const form = e.target;
+  const was = page;
+  try {
+    const next = readPage(await switchButter(form)); // In public/app.js
+    // Another tab may have been opened meanwhile. Then this one is loaded again when you're back.
+    if (page !== was) return void parked.delete(was);
+    const names = (list) => list.flatMap((el) => [...el.querySelectorAll("[data-check]")]).map((b) => b.dataset.check);
+    const [old, now] = [names([ingredients]), names(next.list)];
+    place.have = place.have.map((h) => now[old.indexOf(h)] ?? h);
+    const [down, along] = [ingredients.scrollTop, all[place.slide]?.scrollTop ?? 0];
+    ingredients.replaceChildren(...next.list);
+    slides.replaceChildren(...next.slides);
+    all = next.slides;
+    readyRecipe(false);
+    placePhotos(document.body.classList.contains("photo-top"));
+    goTo(place.slide, false);
+    ingredients.scrollTop = down;
+    if (along && all[place.slide]) all[place.slide].scrollTop = along;
+    showChecks();
+    remember();
+    tick();
+  } catch {
+    delete form.dataset.sent;
+    butterFailed();
+  }
+});
 /** Closes the recipe on the page, for the next one. Its timers go on. */
 async function closeTab() {
   const was = page;

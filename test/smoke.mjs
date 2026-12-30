@@ -15,7 +15,7 @@ for (const path of ["/", "/r/abc", "/add", "/new", "/devices", "/settings", "/r/
   assert.equal(res.status, 302, path);
   assert.equal(res.headers.get("location"), `/login?next=${encodeURIComponent(path)}`);
 }
-for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/add/photo", "/r/abc/delete", "/r/abc/change", "/view", "/r/abc/photo", "/settings", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
+for (const path of ["/new", "/add", "/add/page", "/add/preview", "/add/text", "/add/photo", "/r/abc/delete", "/r/abc/change", "/view", "/r/abc/photo", "/settings", "/r/abc/favorite", "/r/abc/edit", "/devices/sign-out", "/r/abc/notes", "/r/abc/version", "/r/abc/restore", "/r/abc/unswap", "/r/abc/butter", "/r/abc/refresh", "/r/abc/cooked", "/convection", "/mail/seen", "/shopping/add", "/shopping/remove", "/shopping/choose"]) {
   assert.equal((await go(path, { form: { a: "1" }, signedIn: false })).status, 401, path);
 }
 
@@ -167,6 +167,26 @@ const order = JSON.stringify({ pages: [meal("a", "standard-meal-kit", ["1 egg", 
 const orderPage = await (await go("/add/preview", { form: { page: order } })).text();
 assert.match(orderPage, /Add 2 recipes\?[\s\S]*Lost Dish/);
 assert.equal(orderPage.match(/checked/g).length, 2);
+// Tapping the butter switches it, and the salt follows, everywhere the recipe is shown.
+{
+  const form = { title: `Butter ${tag}`, type: "Dessert", ingredients: "1 cup unsalted butter, softened\n1 tsp salt", steps: "Cream the unsalted butter.\nWhisk in the salt.\nServe with melted butter.", source_url: "" };
+  const to = (await go("/new", { form })).headers.get("location").split("?")[0];
+  const before = await (await go(to)).text();
+  assert.match(before, /1 cup<\/span> <button form="butter" class="switch"[^>]*>unsalted butter<\/button>[^]*<form id="butter"[^>]*>[^]*name="using" value="salted"/);
+  assert.equal((await go(`${to}/butter`, { form: { using: "salted", back: `${to}/cook?size=half` } })).headers.get("location"), `${to}/cook?size=half`);
+  const after = await (await go(to)).text();
+  assert.match(after, />salted butter<\/button>[^]*<del>1 tsp salt<\/del> <ins><span[^>]*>about ½ teaspoon<\/span> salt<\/ins>[^]*name="using" value=""/);
+  assert.match(after, /melted <b class="ingredient"><button[^>]*>salted butter<\/button>/);
+  assert.match(after, /"about ½ teaspoon salt"/, "HomeView gets it too");
+  assert.match(await (await go(`${to}/cook`)).text(), /<form id="butter"[^]*about ½ teaspoon of salt/);
+  await go("/shopping/add", { form: { id: to.slice(3), size: "" } });
+  assert.match(await (await go("/shopping?by=list")).text(), /[Ss]alted butter/);
+  await go("/shopping/remove", { form: { id: to.slice(3) } });
+  assert.equal((await go(`${to}/butter`, { form: { using: "", back: "https://evil.com" } })).headers.get("location"), to);
+  assert.doesNotMatch(await (await go(to)).text(), />salted butter</);
+  await go(`${to}/delete`, { form: { a: "1" } });
+}
+
 const send = (picks) => fetch(`${base}/add/page`, { method: "POST", redirect: "manual", headers: { cookie, origin: base }, body: new URLSearchParams([["page", order], ...picks.map((p) => ["pick", `0-${p}`])]) });
 assert.equal((await send(["0"])).headers.get("location"), "/?source=blueapron&added=1&again=0");
 assert.equal((await send(["0", "1"])).headers.get("location"), "/?source=blueapron&added=1&again=1");

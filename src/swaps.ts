@@ -87,7 +87,7 @@ export function applySwaps<T extends Recipe>(r: T, swaps: Change[]): T {
 
 /** For HomeView, which can't cross things out: ingredients say what was replaced, and steps use the new name. */
 export const spokenIngredient = (line: string) =>
-  line.replace(MARKED, (_, original, now) => (now.includes("(in place of") || sameText(nameOf(original)) === sameText(nameOf(now)) ? now : `${now} (in place of ${original.replace(/^[\d\s¼½¾⅓⅔⅛/.]+(?:cups?|tbsp|tsp|oz|each|clove|bunch)?\s+/i, "")})`));
+  line.replace(MARKED, (_, original, now) => (now.includes("(in place of") || sameText(nameOf(original)) === sameText(nameOf(now.replace(/^(?:about|no)\s+/i, ""))) ? now : `${now} (in place of ${original.replace(/^[\d\s¼½¾⅓⅔⅛/.]+(?:cups?|tbsp|tsp|oz|each|clove|bunch)?\s+/i, "")})`));
 export const onlyNew = (text: string) => text.replace(MARKED, "$2");
 /** The text in pieces, for crossing out. */
 export function pieces(text: string): (string | { original: string; now: string })[] {
