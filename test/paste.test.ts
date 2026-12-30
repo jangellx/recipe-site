@@ -143,3 +143,9 @@ test("an article after the steps goes in the notes", () => {
   assert.equal(recipeFromText("Common Crackers\nIngredients\n1 cup flour\nSteps\n1. Bake.").title, "Common Crackers");
   assert.equal(recipeFromText(`${recipe}Why wait? Eat them warm.`).steps.length, 3);
 });
+
+test("blank lines in the introduction and notes are kept", () => {
+  const r = recipeFromText("Oat Cookies\n\nChewy, and\nquick.\n\nGood with milk.\n\nIngredients\n1 cup oats\n\nSteps\nBake.\n\nWhy they go flat\n\nWarm pans.\n\n\nSoft butter.\nOld soda.\n\nNutrition\n\nMostly oats.");
+  assert.equal(r.description, "Chewy, and quick.\n\nGood with milk.\n\nNotes:\nWhy they go flat\n\nWarm pans.\n\nSoft butter.\nOld soda.\n\nNutrition:\n\nMostly oats.");
+  assert.deepEqual(r.steps.map((s) => s.text), ["Bake."]);
+});

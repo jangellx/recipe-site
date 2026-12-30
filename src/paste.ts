@@ -80,12 +80,24 @@ export function recipeFromText(input: string): Recipe {
     title: "", description: "", image: "", source_url: "", type: "", servings: "",
     prep_minutes: null, cook_minutes: null, total_minutes: null, ingredients: [], steps: [],
   };
-  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l && !/^```/.test(l));
+  const lines: string[] = [];
+  const spaced = new Set<number>(); // The lines with a blank one above them
+  for (const l of text.split("\n").map((l) => l.trim())) {
+    if (!l) spaced.add(lines.length);
+    else if (!/^```/.test(l)) lines.push(l);
+  }
   // With a # heading above the ingredients, that's the title, and lines before it are chat.
   const firstHead = lines.findIndex((l) => HEADS.some(([, words]) => words.test(l.replace(/^[^\p{L}]+/u, ""))));
   const hasHeadingTitle = lines.slice(0, firstHead < 0 ? undefined : firstHead).some((l) => /^#+\s/.test(l));
-  const intro: string[] = [];
-  const notes: string[] = [];
+  let intro = "";
+  let notes = "";
+  let gap = false; // Whether there's been a blank line since the last one kept
+  // Lines of the introduction run on, since they may only be wrapped. Notes are often lists.
+  const write = (body: string) => {
+    if (section === "intro") intro += (intro && (gap ? "\n\n" : " ")) + body;
+    else notes += (notes && (gap ? "\n\n" : "\n")) + body;
+    gap = false;
+  };
   let section: Section = "intro";
   let group = ""; // "For the sauce", within the ingredients
   let title = ""; // Heading waiting for its step
@@ -105,11 +117,12 @@ export function recipeFromText(input: string): Recipe {
         title = "";
       }
       numbered ||= number;
-    } else (section === "intro" ? intro : notes).push(body);
+    } else write(body);
   };
   let leadIsBold = false;
 
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
+    gap ||= spaced.has(i);
     if (/^([-*_=]\s*){3,}$/.test(line)) {
       // A rule after the steps sets off closing remarks; the next heading says otherwise if not.
       if (section === "steps" && r.steps.length) section = "notes";
@@ -132,7 +145,7 @@ export function recipeFromText(input: string): Recipe {
     if (section === "steps" && r.steps.length && !item && AFTER.test(body) && body.length <= 80 && !/\.$/.test(body)) {
       section = "notes";
       title = "";
-      notes.push(body);
+      write(body);
       continue;
     }
     if (head && !(inline && head[0] === "ingredients" && readFacts(body, r))) {
@@ -140,7 +153,7 @@ export function recipeFromText(input: string): Recipe {
       group = title = "";
       const extra = name!.match(/\((.+)\)$/);
       if (extra) readFacts(extra[1], r);
-      if (section === "notes" && !/^(notes?|tips?)$/i.test(name!)) notes.push(inline ? body : `${name}:`);
+      if (section === "notes" && !/^(notes?|tips?)$/i.test(name!)) write(inline ? body : `${name}:`);
       else if (inline) add(inline, false, false);
       continue;
     }
@@ -158,7 +171,7 @@ export function recipeFromText(input: string): Recipe {
   }
   if (title) r.steps.push({ title: "", text: title });
 
-  r.description = [intro.join(" "), notes.length ? `Notes:\n${notes.join("\n")}` : ""].filter(Boolean).join("\n\n");
+  r.description = [intro, notes && `Notes:\n${notes}`].filter(Boolean).join("\n\n");
   r.nutrition = caloriesIn(text);
   r.type ||= guessType("", r.title);
   return r;
