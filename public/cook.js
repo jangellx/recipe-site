@@ -369,24 +369,6 @@ async function allowSound() {
     if (!canSound()) await sound.resume();
   } catch {}
 }
-// Three soft notes going up, each dying away like a bell's. The higher tone in each fades first, as in a struck bar.
-function chime(to = sound) {
-  for (const [i, pitch] of [784, 1047, 1319].entries()) {
-    const at = to.currentTime + 0.05 + i * 0.22;
-    for (const [times, loud, lasts] of [[1, 0.4, 1.6], [2, 0.1, 0.8], [4, 0.04, 0.25]]) {
-      const tone = to.createOscillator();
-      const volume = to.createGain();
-      tone.frequency.value = pitch * times;
-      volume.gain.setValueAtTime(0.0001, at);
-      volume.gain.exponentialRampToValueAtTime(loud, at + 0.012);
-      volume.gain.exponentialRampToValueAtTime(0.0001, at + lasts);
-      tone.connect(volume).connect(to.destination);
-      tone.start(at);
-      tone.stop(at + lasts);
-    }
-  }
-}
-
 // Every 5 seconds for a minute, then every 20, and after 5 minutes it only shows.
 const CALLS = 5 * 60_000;
 let done = 0; // How many had finished, to start over when another does
@@ -404,7 +386,7 @@ function call(ringing) {
   document.body.classList.toggle("calling", calling);
   if (!calling || !canSound() || now - chimed < (now - began < 60_000 ? 5000 : 20_000) - 100) return;
   chimed = now;
-  chime();
+  chime(sound);
 }
 
 function start(button) {
@@ -465,7 +447,9 @@ function tick() {
     panel.querySelector("[data-again]").hidden = !over || !shown.seconds;
     panel.querySelector("[data-stop]").textContent = over ? "Stop" : "Cancel";
   }
-  soundButton.hidden = !timers.length || canSound() || !window.AudioContext || Date.now() - asked < 1500;
+  // Without any way to play, say so rather than be silent.
+  if (!window.AudioContext) [soundButton.disabled, soundButton.textContent] = [true, "No Sound Here"];
+  soundButton.hidden = !timers.length || canSound() || (!soundButton.disabled && Date.now() - asked < 1500);
   call(ringing);
   // Pulses that began at different times are lined up, to move as one.
   for (const part of [document.querySelector(".foot"), tabBar]) {
@@ -477,7 +461,7 @@ function tick() {
 for (const type of ["touchend", "keydown"]) document.addEventListener(type, allowSound, { passive: true });
 // A chime at once, so you know it works and how loud it is.
 soundButton.addEventListener("click", () => allowSound().then(() => {
-  if (canSound()) { chimed = Date.now(); chime(); }
+  if (canSound()) { chimed = Date.now(); chime(sound); }
   tick();
 }));
 document.addEventListener("click", (e) => {

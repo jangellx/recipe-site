@@ -1086,6 +1086,11 @@ export const DevicesPage = ({ by, sessions, address, mail, current, zone }: { by
       </section>
     )}
     {by === "timers" && <>
+    <h2>Try the timer sound</h2>
+    <p>If timers finish silently on a device, turn its volume up and tap each of these there. Each plays the chime in a different way.</p>
+    <p class="actions"><button type="button" class="plain" data-try="playback">Sound 1</button><button type="button" class="plain" data-try="auto">Sound 2</button><button type="button" class="plain" data-try="file">Sound 3</button></p>
+    <a href="/chime.wav" data-chime hidden>The chime</a>
+    <p class="tip" role="status" data-heard>What the browser says about each shows here.</p>
     <h2>Try system timers</h2>
     <p>The Cook page has timers of its own, because no web page is known to be able to start the system’s. Try these on HomeView to see whether either opens anything there.</p>
     <p class="actions"><a class="button plain" href="clock-timer:default">Open the Clock app’s timers</a><a class="button plain" href="shortcuts://run-shortcut?name=Recipe%20Timer&input=text&text=1">Run a shortcut</a></p>

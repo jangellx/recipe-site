@@ -37,7 +37,7 @@ await build({
 });
 
 if (process.argv.includes("--serve")) {
-  const types: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".txt": "text/plain" };
+  const types: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".txt": "text/plain", ".wav": "audio/wav" };
   const port = Number(process.env.PORT ?? 8790);
   createServer((req, res) => {
     const path = new URL(req.url!, "http://localhost").pathname;

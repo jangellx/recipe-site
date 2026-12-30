@@ -251,6 +251,59 @@ function readyRecipe(opened) {
 }
 readyRecipe(performance.getEntriesByType("navigation")[0]?.type === "navigate");
 
+// Three soft notes going up, each dying away like a bell's. The higher tone in each fades first, as in a struck bar.
+function chime(to) {
+  for (const [i, pitch] of [784, 1047, 1319].entries()) {
+    const at = to.currentTime + 0.05 + i * 0.22;
+    for (const [times, loud, lasts] of [[1, 0.4, 1.6], [2, 0.1, 0.8], [4, 0.04, 0.25]]) {
+      const tone = to.createOscillator();
+      const volume = to.createGain();
+      tone.frequency.value = pitch * times;
+      volume.gain.setValueAtTime(0.0001, at);
+      volume.gain.exponentialRampToValueAtTime(loud, at + 0.012);
+      volume.gain.exponentialRampToValueAtTime(0.0001, at + lasts);
+      tone.connect(volume).connect(to.destination);
+      tone.start(at);
+      tone.stop(at + lasts);
+    }
+  }
+}
+
+// Safari only plays files from servers that send them in parts, and this one doesn't. So it's fetched first.
+const chimeFile = new Audio();
+const chimeLink = document.querySelector("[data-chime]");
+if (chimeLink) fetch(chimeLink.href).then((res) => res.blob()).then((file) => { chimeFile.src = URL.createObjectURL(file); }).catch(() => {});
+// Plays the chime in three ways and says what the browser makes of each, for finding out why a device is silent.
+for (const button of document.querySelectorAll("[data-try]")) button.addEventListener("click", async () => {
+  const how = button.dataset.try;
+  const said = document.querySelector("[data-heard]");
+  const say = (text) => { said.textContent = `${button.textContent}: ${text}`; };
+  const session = navigator.audioSession;
+  const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+  let to;
+  say("trying…");
+  try {
+    if (session) session.type = how === "playback" ? "playback" : "auto";
+    if (how === "file") {
+      const file = chimeFile;
+      file.currentTime = 0;
+      const started = await Promise.race([file.play().then(() => "started"), wait(2000).then(() => "never started")]);
+      await wait(1000);
+      return say(`${started}, at ${file.currentTime.toFixed(1)} s, ${file.paused ? "stopped" : "playing"}, volume ${file.muted ? "muted" : file.volume}`);
+    }
+    to = new AudioContext();
+    await Promise.race([to.resume(), wait(2000)]);
+    const from = to.currentTime;
+    chime(to);
+    await wait(1000);
+    say(`${to.state}, clock moved ${(to.currentTime - from).toFixed(1)} s, ${session ? `session ${session.type}` : "no sound session"}`);
+  } catch (e) {
+    say(`failed, ${e.name}: ${e.message}`);
+  } finally {
+    if (to) setTimeout(() => to.close().catch(() => {}), 2000);
+  }
+});
+
 const screenNote = document.querySelector("[data-screen]");
 if (screenNote) {
   screenNote.hidden = false;
