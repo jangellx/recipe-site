@@ -480,6 +480,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           <button type="button" class="plain" data-full>Full screen</button>
         </div>
       </div>
+      <a href="/chime.wav" data-chime hidden>The chime</a>
       <div id="viewer" class="viewer" popover="auto">
         <img alt="" />
         <button type="button" class="round" aria-label="Close" title="Close"><Cross /></button>
@@ -1095,8 +1096,8 @@ export const DevicesPage = ({ by, sessions, address, mail, current, zone }: { by
     )}
     {by === "timers" && <>
     <h2>Try the timer sound</h2>
-    <p>If timers finish silently on a device, turn its volume up and tap each of these there. Each plays the chime in a different way.</p>
-    <p class="actions"><button type="button" class="plain" data-try="playback">Sound 1</button><button type="button" class="plain" data-try="auto">Sound 2</button><button type="button" class="plain" data-try="file">Sound 3</button></p>
+    <p>If timers finish silently on a device, turn its volume up and tap each of these there. Each plays the chime in a different way. The last waits a minute, as a timer would, then plays it the way timers do and once more the old way.</p>
+    <p class="actions"><button type="button" class="plain" data-try="playback">Sound 1</button><button type="button" class="plain" data-try="auto">Sound 2</button><button type="button" class="plain" data-try="file">Sound 3</button><button type="button" class="plain" data-try="later">Both, in a Minute</button></p>
     <a href="/chime.wav" data-chime hidden>The chime</a>
     <p class="tip" role="status" data-heard>What the browser says about each shows here.</p>
     <h2>Try system timers</h2>

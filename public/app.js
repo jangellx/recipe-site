@@ -270,10 +270,30 @@ function chime(to) {
 }
 
 // Safari only plays files from servers that send them in parts, and this one doesn't. So it's fetched first.
-const chimeFile = new Audio();
-const chimeLink = document.querySelector("[data-chime]");
-if (chimeLink) fetch(chimeLink.href).then((res) => res.blob()).then((file) => { chimeFile.src = URL.createObjectURL(file); }).catch(() => {});
-// Plays the chime in three ways and says what the browser makes of each, for finding out why a device is silent.
+let chimeAt;
+const chimeFile = async () => {
+  if (chimeAt) return chimeAt;
+  const res = await fetch(document.querySelector("[data-chime]").href);
+  if (!res.ok) throw new Error(res.status);
+  return (chimeAt = URL.createObjectURL(await res.blob()));
+};
+/** A tenth of a second of nothing. */
+const SILENCE = (() => {
+  const wav = new DataView(new ArrayBuffer(44 + 1600));
+  const words = (at, text) => [...text].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+  words(0, "RIFF"); words(8, "WAVEfmt "); words(36, "data");
+  for (const [at, n] of [[4, 1636], [16, 16], [24, 8000], [28, 16000], [40, 1600]]) wav.setUint32(at, n, true);
+  for (const [at, n] of [[20, 1], [22, 1], [32, 2], [34, 16]]) wav.setUint16(at, n, true);
+  return URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+})();
+if (document.querySelector("[data-chime]")) chimeFile().catch(() => {});
+// Plays the chime in several ways and says what the browser makes of each, for finding out why a device is silent.
+async function playFile(player) {
+  const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+  const started = await Promise.race([player.play().then(() => "started"), wait(2000).then(() => "never started")]);
+  await wait(1000);
+  return `${started}, at ${player.currentTime.toFixed(1)} s, ${player.paused ? "stopped" : "playing"}`;
+}
 for (const button of document.querySelectorAll("[data-try]")) button.addEventListener("click", async () => {
   const how = button.dataset.try;
   const said = document.querySelector("[data-heard]");
@@ -281,15 +301,27 @@ for (const button of document.querySelectorAll("[data-try]")) button.addEventLis
   const session = navigator.audioSession;
   const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
   let to;
+  const player = new Audio(how === "later" ? SILENCE : chimeAt);
   say("trying…");
   try {
     if (session) session.type = how === "playback" ? "playback" : "auto";
     if (how === "file") {
-      const file = chimeFile;
-      file.currentTime = 0;
-      const started = await Promise.race([file.play().then(() => "started"), wait(2000).then(() => "never started")]);
+      return say(await playFile(player));
+    }
+    if (how === "later") {
+      // As a timer does, and then the way timers used to, to tell the two apart.
+      if (session) session.type = "playback";
+      to = new AudioContext();
+      await Promise.all([to.resume(), player.play()]);
+      for (let s = 60; s > 0; s--) { say(`in ${s} seconds…`); await wait(1000); }
+      player.src = chimeAt;
+      const file = await playFile(player).catch((e) => `failed, ${e.name}`);
+      say(`file ${file}. Next, the old way…`);
+      await wait(4000);
+      const from = to.currentTime;
+      chime(to);
       await wait(1000);
-      return say(`${started}, at ${file.currentTime.toFixed(1)} s, ${file.paused ? "stopped" : "playing"}, volume ${file.muted ? "muted" : file.volume}`);
+      return say(`file ${file}; old way ${to.state}, clock moved ${(to.currentTime - from).toFixed(1)} s`);
     }
     to = new AudioContext();
     await Promise.race([to.resume(), wait(2000)]);

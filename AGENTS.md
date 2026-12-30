@@ -100,7 +100,7 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - It has no JSON-LD, so that HomeView doesn't put its own cooking view in front of it.
 - A timer is only ever the time it ends. Never count down a number: pages are paused while Safari is in the background. They all count on the clock's whole seconds, so they change together.
 - A timer is named after its food (`src/timer-names.ts`), in a word or two. A general name is better than a wrong one. After changing it, read the names it gives every saved recipe.
-- Sound needs a tap first, and Safari can stop it after a call or a locked screen. When it can't play, say so with the Turn On Sound button: a timer must never be silent without a sign of it. HomeView has been silent, for a reason not known yet: the sound test on the Devices page is for finding it.
+- Sound needs a tap first, and only with the player that will ring later. When it can't play, say so with the Turn On Sound button: a timer must never be silent without a sign of it. On HomeView, Web Audio played just after a tap but not when a timer ended, so the chime is a file (`public/chime.wav`). The sound test on the Devices page tries both.
 - For a range such as "8 to 10 minutes", the timer is the shorter time.
 
 ## Nutrition

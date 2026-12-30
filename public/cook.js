@@ -351,25 +351,36 @@ function clock(s) {
 const toGo = (t) => clock(Math.ceil(left(t) / 1000));
 const since = (t) => clock(Math.floor(-left(t) / 1000));
 
-let sound;
+// The chime is a file, played afresh each time. Web Audio played on HomeView just after a tap but not minutes later, while
+// still saying it was running. A file wakes the sound up, and says when it can't.
+const bell = new Audio();
+let ready = false; // Whether it may play without a tap
 let asked = 0; // When a tap last asked for sound
-let heard = -1; // How far the sound's own clock had got by then
 const soundButton = document.querySelector("[data-sound]");
-const canSound = () => sound?.state === "running";
-// Browsers allow sound only after a tap, so every tap makes sure of it.
+// Browsers let a player play by itself once a tap has played something with it, so a tap plays it silence.
 async function allowSound() {
+  if (ready || !timers.length) return;
+  asked = Date.now();
   try {
     if (navigator.audioSession) navigator.audioSession.type = "playback"; // Heard even when the ringer is off
-    // After a call or a locked screen, Safari can say sound is running when its clock has stopped. Only a new one helps.
-    if (canSound() && Date.now() - asked > 1000 && sound.currentTime === heard) {
-      sound.close().catch(() => {});
-      sound = undefined;
-    }
-    sound ??= new AudioContext();
-    [asked, heard] = [Date.now(), sound.currentTime];
-    if (!canSound()) await sound.resume();
+    if (bell.src !== SILENCE) bell.src = SILENCE;
+    await bell.play();
+    ready = true;
+    bell.src = await chimeFile();
   } catch {}
 }
+async function ring() {
+  try {
+    if (!bell.src || bell.src === SILENCE) bell.src = await chimeFile();
+    bell.currentTime = 0;
+    // It may also just never start.
+    setTimeout(() => { if (!bell.paused && !bell.currentTime) ready = false; }, 2000);
+    await bell.play();
+  } catch (e) {
+    if (e.name !== "AbortError") ready = false; // Which Stop causes
+  }
+}
+
 // Every 5 seconds for a minute, then every 20, and after 5 minutes it only shows.
 const CALLS = 5 * 60_000;
 let done = 0; // How many had finished, to start over when another does
@@ -385,9 +396,9 @@ function call(ringing) {
   done = ringing.length;
   const calling = done > 0 && now - began < CALLS;
   document.body.classList.toggle("calling", calling);
-  if (!calling || !canSound() || now - chimed < (now - began < 60_000 ? 5000 : 20_000) - 100) return;
+  if (!calling || !ready || now - chimed < (now - began < 60_000 ? 5000 : 20_000) - 100) return;
   chimed = now;
-  chime(sound);
+  ring();
 }
 
 function start(button) {
@@ -448,9 +459,7 @@ function tick() {
     panel.querySelector("[data-again]").hidden = !over || !shown.seconds;
     panel.querySelector("[data-stop]").textContent = over ? "Stop" : "Cancel";
   }
-  // Without any way to play, say so rather than be silent.
-  if (!window.AudioContext) [soundButton.disabled, soundButton.textContent] = [true, "No Sound Here"];
-  soundButton.hidden = !timers.length || canSound() || (!soundButton.disabled && Date.now() - asked < 1500);
+  soundButton.hidden = !timers.length || ready || Date.now() - asked < 1500;
   call(ringing);
   // Pulses that began at different times are lined up, to move as one.
   for (const part of [document.querySelector(".foot"), tabBar]) {
@@ -462,13 +471,14 @@ function tick() {
 for (const type of ["touchend", "keydown"]) document.addEventListener(type, allowSound, { passive: true });
 // A chime at once, so you know it works and how loud it is.
 soundButton.addEventListener("click", () => allowSound().then(() => {
-  if (canSound()) { chimed = Date.now(); chime(sound); }
+  if (ready) { chimed = Date.now(); ring(); }
   tick();
 }));
 document.addEventListener("click", (e) => {
-  allowSound();
   const time = e.target.closest("[data-seconds]");
-  if (time) return start(time);
+  if (time) start(time);
+  allowSound(); // Now that there's a timer to ring
+  if (time) return;
   const chip = e.target.closest("[data-timer-id]");
   if (chip) {
     chosen = chosen === chip.dataset.timerId ? "" : chip.dataset.timerId;
@@ -477,6 +487,7 @@ document.addEventListener("click", (e) => {
   const t = timers.find((t) => t.id === panel.dataset.id);
   if (!t) return;
   if (e.target.closest("[data-stop]")) {
+    bell.pause();
     timers = timers.filter((o) => o !== t);
     chosen = "";
     saveTimers();
@@ -530,7 +541,6 @@ function comeBack() {
   timers = read("timers", []);
   join();
   showTabs();
-  if (sound && sound.state !== "running") sound.resume().catch(() => {});
   tick();
   stayOn();
 }
