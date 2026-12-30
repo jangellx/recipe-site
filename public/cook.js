@@ -203,14 +203,15 @@ async function change(to) {
   tick();
   return true;
 }
-// Switching the butter changes the recipe where it is, with your place, checks and timers as they were.
+// Switching the butter or the oven changes the recipe where it is, with your place, checks and timers as they were.
 document.addEventListener("submit", async (e) => {
-  if (!e.target.matches("[data-butter]")) return;
+  if (!e.target.matches("[data-switch]")) return;
   e.preventDefault();
   const form = e.target;
   const was = page;
   try {
-    const next = readPage(await switchButter(form)); // In public/app.js
+    const next = readPage(await sendSwitch(form)); // In public/app.js
+    if (form.id === "oven") parked.clear(); // It's the same oven for every recipe, so the others are loaded again
     // Another tab may have been opened meanwhile. Then this one is loaded again when you're back.
     if (page !== was) return void parked.delete(was);
     const names = (list) => list.flatMap((el) => [...el.querySelectorAll("[data-check]")]).map((b) => b.dataset.check);
@@ -230,7 +231,7 @@ document.addEventListener("submit", async (e) => {
     tick();
   } catch {
     delete form.dataset.sent;
-    butterFailed();
+    switchFailed();
   }
 });
 /** Closes the recipe on the page, for the next one. Its timers go on. */

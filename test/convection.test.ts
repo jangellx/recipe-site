@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toConvection, usesOven } from "../src/convection.ts";
+import { forOven, ovenPieces, toConvection, usesOven } from "../src/convection.ts";
 
 const convert = (text: string) => toConvection([{ title: "", text }])[0].text;
 
@@ -16,6 +16,15 @@ test("lowers oven temperatures", () => {
     ["Bake at 375°F for 30 minutes, until the center reads 200°F.", "Bake at 350°F convection for 30 minutes, until the center reads 200°F."],
     ["Roast at 425°F until the internal temperature is 165°F.", "Roast at 400°F convection until the internal temperature is 165°F."],
   ]) assert.equal(convert(from), to);
+});
+
+test("marks what can be tapped, whichever oven it's for", () => {
+  const show = (text: string, on: boolean) => ovenPieces(forOven([{ title: "", text }], on)[0].text);
+  const text = "Preheat the oven to 375 degrees F (190°C) for 10 minutes. Heat the oil to 350°F.";
+  assert.deepEqual(show(text, false), ["Preheat the oven to ", { heat: "375 degrees F (190°C)" }, " for 10 minutes. Heat the oil to 350°F."]);
+  assert.deepEqual(show(text, true), ["Preheat the oven to ", { heat: "350 degrees F convection (175°C)" }, " for 10 minutes. Heat the oil to 350°F."]);
+  assert.deepEqual(show("Bake at 375 degrees until golden.", false), ["Bake at ", { heat: "375 degrees" }, " until golden."]);
+  assert.deepEqual(show("Bake 20 minutes.", true), ["Bake 20 minutes."]);
 });
 
 test("leaves every other temperature and number alone", () => {

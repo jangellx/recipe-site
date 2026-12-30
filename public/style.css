@@ -237,7 +237,7 @@ ins { text-decoration: none; font-weight: 600; }
 .ingredient del { font-weight: 400; }
 .amount { white-space: nowrap; }
 [data-other][role] { padding: .3em .25em; margin: 0 -.25em; cursor: pointer; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: .25em; touch-action: manipulation; }
-/* Words that switch, such as salted butter, look like the amounts that can be tapped. */
+/* Words that switch, such as salted butter and oven temperatures, look like the amounts that can be tapped. */
 .switch { display: inline; min-height: 0; padding: .3em .25em; margin: -.3em -.25em; border: 0; border-radius: .3em; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: .25em; touch-action: manipulation; }
 .photo { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
 .photo img { width: 7rem; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .7rem; }

@@ -12,7 +12,7 @@ import { chooseUnits } from "./units.ts";
 const [OPEN, CLOSE] = ["\u0004", "\u0005"];
 // And around an ingredient's name. A swap can take one of a pair with it, so a lone one is ignored.
 const [NAME, NAMED] = ["\u0006", "\u0007"];
-export const plainAmounts = (text: string) => text.replace(/\u0008[^\u0005\u000f]*/g, "").replace(/[\u0004-\u0007\u000e-\u0011]/g, "");
+export const plainAmounts = (text: string) => text.replace(/\u0008[^\u0005\u000f]*/g, "").replace(/[\u0004-\u0007\u000e-\u0013]/g, "");
 /** The text in pieces, for making the ingredients bold. What's in them can still have other marks. */
 export const namePieces = (text: string) =>
   text.split(/(\u0006[^\u0006\u0007]*\u0007)/).map((s) => (/^\u0006.*\u0007$/s.test(s) ? { name: s.slice(1, -1) } : s.replace(/[\u0006\u0007]/g, ""))).filter(Boolean);

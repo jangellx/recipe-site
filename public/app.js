@@ -48,25 +48,25 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") remeasure(e);
 });
 
-// Switching the butter changes the ingredients and steps where they are. public/cook.js does the same on its page.
-async function switchButter(form) {
+// Switching the butter or the oven changes the ingredients and steps where they are. public/cook.js does the same on its page.
+async function sendSwitch(form) {
   const res = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
   const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-  if (!res.ok || !doc.querySelector("#butter")) throw new Error(res.status);
+  if (!res.ok || !doc.querySelector(".method, .slides")) throw new Error(res.status);
   return doc;
 }
-const butterFailed = () => alert("Couldn’t switch the butter. Check your connection, or sign in again.");
+const switchFailed = () => alert("Couldn’t switch it. Check your connection, or sign in again.");
 document.addEventListener("submit", async (e) => {
-  if (!e.target.matches("[data-butter]") || document.body.matches(".cooking")) return;
+  if (!e.target.matches("[data-switch]") || document.body.matches(".cooking")) return;
   e.preventDefault();
   const nth = [...document.querySelectorAll(".switch")].indexOf(e.submitter);
   try {
-    document.querySelector(".method").replaceWith((await switchButter(e.target)).querySelector(".method"));
+    document.querySelector(".method").replaceWith((await sendSwitch(e.target)).querySelector(".method"));
     readyRecipe(false);
-    document.querySelectorAll(".switch")[nth]?.focus({ preventScroll: true });
+    (document.querySelectorAll(".switch")[nth] ?? document.querySelector("#oven button")).focus({ preventScroll: true });
   } catch {
     delete e.target.dataset.sent;
-    butterFailed();
+    switchFailed();
   }
 });
 

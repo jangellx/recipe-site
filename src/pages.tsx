@@ -19,7 +19,7 @@ import type { Item, ListLine } from "./shopping";
 import { byAisle } from "./aisles";
 import { MealPicture } from "./meal-picture";
 import { SETTINGS, type Settings } from "./settings.ts";
-import { toConvection, usesOven } from "./convection";
+import { forOven, ovenPieces, usesOven } from "./convection";
 import { countTimes, timerNames } from "./timer-names.ts";
 import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
@@ -307,12 +307,16 @@ const Measured = ({ text, timers }: { text: string; timers?: boolean }) => (
 );
 /** Butter that can be tapped to switch between salted and unsalted. The button sends SwitchButter's form. */
 const Buttered = ({ text, timers }: { text: string; timers?: boolean }) => (
-  <>{butterPieces(text).map((p) => (typeof p !== "string" ? <button form="butter" class="switch" title="Salted or unsalted">{p.butter}</button> : timers ? <Timed text={p} /> : p))}</>
+  <>{butterPieces(text).map((p) => (typeof p !== "string" ? <button form="butter" class="switch" title="Salted or unsalted">{p.butter}</button> : <Heated text={p} timers={timers} />))}</>
+);
+/** Oven temperatures that can be tapped to switch between a regular and a convection oven. The button sends the form with the ID oven. */
+const Heated = ({ text, timers }: { text: string; timers?: boolean }) => (
+  <>{ovenPieces(text).map((p) => (typeof p !== "string" ? <button form="oven" class="switch" title="Regular or convection oven">{p.heat}</button> : timers ? <Timed text={p} /> : p))}</>
 );
 /** `now` is the butter that's showing, if it can be switched, and `other` is what to save to switch it. */
 type Butter = { now: string; other: string; note: string };
 const SwitchButter = ({ id, butter, back }: { id: string; butter: Butter; back: string }) => (butter.now ? (
-  <form id="butter" method="post" action={`/r/${id}/butter`} data-butter>
+  <form id="butter" method="post" action={`/r/${id}/butter`} data-switch>
     <input type="hidden" name="using" value={butter.other} /><input type="hidden" name="back" value={back} />
     {butter.note && <p class="tip" role="status">{butter.note}</p>}
   </form>
@@ -335,7 +339,7 @@ function asShown(saved: Saved, changes: LineChange[], swaps: Swap[], convection:
   const before = scaleRecipe(saved, size).ingredients.map((i) => chooseUnits(i, units));
   const scaled = scaleRecipe(recipe, size);
   const amounts = withAmounts(recipe, size, units, applySwaps(recipe, swaps).ingredients.map(onlyNew));
-  const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: convection ? toConvection(amounts) : amounts }, swaps);
+  const r = applySwaps({ ...scaled, ingredients: scaled.ingredients.map((i) => chooseUnits(i, units)), steps: forOven(amounts, convection) }, swaps);
   const ingredients = r.ingredients.map((i, n) => {
     const now = markIngredient(i, n < scaled.ingredients.length ? given(scaled.ingredients[n], units) : "");
     const shown = n === salt || (lines[n] && lines[n].now !== lines[n].was) ? mark(before[n], onlyNew(now)) : now;
@@ -408,6 +412,7 @@ const Cross = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
  * that view isn't offered here. `back` is the recipe's page. Swiping is scrolling; the rest is public/cook.js.
  */
 export function CookPage({ recipe, changes, swaps, convection, size, units, back, cooked }: { recipe: Saved; changes: LineChange[]; swaps: Swap[]; convection: boolean; size: string; units: string; back: string; cooked: boolean }) {
+  const here = back.replace(`/r/${recipe.id}`, `/r/${recipe.id}/cook`);
   const { r, butter } = asShown(recipe, changes, swaps, convection, size, units);
   const slides = r.steps.flatMap((s, n) => {
     const name = s.title || `Step ${n + 1}`;
@@ -485,7 +490,10 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           <h2>{r.title}<small>Ingredients</small></h2>
         </div>
         <ul class="checklist">{r.ingredients.map((i) => <li><label><input type="checkbox" data-check={plainAmounts(onlyNew(i))} /><span><Changed text={i} /></span></label></li>)}</ul>
-        <SwitchButter id={r.id} butter={butter} back={back.replace(`/r/${r.id}`, `/r/${r.id}/cook`)} />
+        <SwitchButter id={r.id} butter={butter} back={here} />
+        <form id="oven" method="post" action="/convection" data-switch hidden>
+          <input type="hidden" name="on" value={convection ? "0" : "1"} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={here} />
+        </form>
         <p><a class="button plain" href="/cook" data-another><Plus />Another Recipe</a></p>
       </div>
       {/* Not a popover: the tabs and timers beside it still work. */}
@@ -668,7 +676,7 @@ export function RecipePage({ recipe, usual, changes, swaps, versions, version, s
             <div class="sizes">
               <h2>Steps</h2>
               {oven && (
-                <form method="post" action="/convection" class="types">
+                <form id="oven" method="post" action="/convection" class="types" data-switch>
                   <input type="hidden" name="on" value={convection ? "0" : "1"} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={link(size, units)} />
                   <button class="pill" aria-pressed={convection ? "true" : "false"}>Convection</button>
                 </form>

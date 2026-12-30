@@ -82,7 +82,7 @@ export function timerNames(step: { title: string; text: string }, recipeTitle: s
   const foods = inTitle(plainAmounts(onlyNew(step.title)));
   const recipe = shortTitle(plainAmounts(onlyNew(recipeTitle)));
   // Amounts added to the step would come between the words.
-  const text = onlyNew(step.text).replace(/\s*\(\u0004[^\u0005]*\u0005\)/g, "").replace(/\u0004[^\u0005]*\u0005/g, "").replace(/\u0008[^\u000f]*/g, "").replace(/[\u000e-\u0011]/g, "");
+  const text = onlyNew(step.text).replace(/\s*\(\u0004[^\u0005]*\u0005\)/g, "").replace(/\u0004[^\u0005]*\u0005/g, "").replace(/\u0008[^\u000f]*/g, "").replace(/[\u000e-\u0013]/g, "");
   let before = "";
   const first = new Map<string, string>();
   return timePieces(text).flatMap((p) => {

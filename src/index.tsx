@@ -395,6 +395,7 @@ app.post("/r/:id/photo", async (c) => {
 /** Back to the recipe at the size it was showing, with a message. */
 function backTo(c: Context<App>, form: FormData, id: string, from: string) {
   const url = new URL(safeNext(String(form.get("back") ?? ""), new URL(c.req.url).origin), c.req.url);
+  if (url.pathname === `/r/${id}/cook`) return c.redirect(url.pathname + url.search, 303);
   if (url.pathname !== `/r/${id}`) return c.redirect(`/r/${encodeURIComponent(id)}?from=${from}`, 303);
   url.searchParams.set("from", from);
   return c.redirect(url.pathname + url.search, 303);
