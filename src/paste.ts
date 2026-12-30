@@ -69,6 +69,32 @@ function readFacts(line: string, r: Recipe): boolean {
   return true;
 }
 
+const QUANTITY = "(?:\\d|[½¼¾⅓⅔⅛])";
+const UNIT = /^[\d\s./½¼¾⅓⅔⅛–-]+(?:(?:cups?|tablespoons?|tbsps?|teaspoons?|tsps?|ounces?|oz|pounds?|lbs?|grams?|g|kg|ml|l|small|medium|large)\b\.?\s*)*/i;
+const stems = (s: string) => s.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2).map((w) => w.replace(/s$/, ""));
+
+/**
+ * "Sugars 3/4 cup brown sugar and 1/4 cup white sugar" is two ingredients with a label in front. A list such as
+ * "Flour 2 cups" looks much the same but would lose its names, so most labels must repeat a word from their ingredient.
+ */
+function withoutLabels(list: string[]): string[] {
+  const read = list.map((line) => {
+    const [, label, rest] = line.match(new RegExp(`^(\\p{Lu}[^\\d½¼¾⅓⅔⅛(),]*?)\\s*[:–—-]?\\s+(${QUANTITY}.*)$`, "u")) ?? [];
+    return label && !/\b(of|about|and|or|plus|to)$/i.test(label) && /^\p{L}/u.test(rest.replace(UNIT, "")) ? { label, rest } : null;
+  });
+  const labeled = read.filter((l) => l !== null);
+  const repeat = labeled.filter((l) => stems(l.label).some((w) => stems(l.rest).includes(w)));
+  if (labeled.length < 3 || labeled.length < list.length * 0.7 || repeat.length < labeled.length * 0.6) return list;
+  return list.flatMap((line, i) => {
+    if (!read[i]) return [line];
+    const [, all, group] = read[i].rest.match(/^(.*?)(\s\((?:for .+|optional)\))?$/)!;
+    const parts = all.split(new RegExp(`(?:,\\s+and|,|\\s+and)\\s+(?=${QUANTITY})`));
+    // "1 cup and 2 tablespoons flour" is one ingredient.
+    const each = parts.every((p) => /^\p{L}{2}/u.test(p.replace(UNIT, ""))) ? parts : [all];
+    return each.map((p) => p + (group ?? ""));
+  });
+}
+
 export function recipeFromText(input: string): Recipe {
   const text = input.replace(/\r\n?/g, "\n");
   // Some assistants answer with recipe data rather than prose.
@@ -172,6 +198,7 @@ export function recipeFromText(input: string): Recipe {
   if (title) r.steps.push({ title: "", text: title });
 
   r.description = [intro, notes && `Notes:\n${notes}`].filter(Boolean).join("\n\n");
+  r.ingredients = withoutLabels(r.ingredients);
   r.nutrition = caloriesIn(text);
   r.type ||= guessType("", r.title);
   return r;

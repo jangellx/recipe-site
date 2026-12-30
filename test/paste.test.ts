@@ -149,3 +149,16 @@ test("blank lines in the introduction and notes are kept", () => {
   assert.equal(r.description, "Chewy, and quick.\n\nGood with milk.\n\nNotes:\nWhy they go flat\n\nWarm pans.\n\nSoft butter.\nOld soda.\n\nNutrition:\n\nMostly oats.");
   assert.deepEqual(r.steps.map((s) => s.text), ["Bake."]);
 });
+
+test("labels in front of the ingredients", () => {
+  const list = (lines: string[]) => recipeFromText(`Cookies\nIngredients\n${lines.join("\n")}\nSteps\n1. Bake.`).ingredients;
+  const each = ["1 cup all-purpose flour", "1 teaspoon ground cinnamon", "1/2 teaspoon baking soda", "1/4 teaspoon salt", "3/4 cup packed brown sugar", "1/4 cup granulated sugar", "1 large egg", "1 cup and 2 tablespoons butter, softened"];
+  for (const colon of ["", ":"]) {
+    assert.deepEqual(list([`Flour${colon} 1 cup all-purpose flour`, `Spices and leavening${colon} 1 teaspoon ground cinnamon, 1/2 teaspoon baking soda, and 1/4 teaspoon salt`,
+      `Sugars${colon} 3/4 cup packed brown sugar and 1/4 cup granulated sugar`, `Eggs${colon} 1 large egg`, `Butter${colon} 1 cup and 2 tablespoons butter, softened`]), each);
+  }
+  assert.deepEqual(list(["- **Flour:** 1 cup flour", "- **Egg:** 1 large egg", "- **Oats:** ½ cup rolled oats"]), ["1 cup flour", "1 large egg", "½ cup rolled oats"]);
+  // Names first, or only a line or two that happen to look like it.
+  for (const same of [["Flour 2 cups", "Butter 1/2 cup", "Eggs 2 large", "Sugar 1 cup packed"], ["Juice of 1 lemon", "Zest of 2 limes", "Leaves of 3 sprigs thyme"],
+    ["1 cup flour", "Salt 1 pinch sea salt", "2 eggs", "1 cup oats"], ["Flour: 2 cups, sifted", "Butter: 4 oz, cold", "Milk: 1 cup"]]) assert.deepEqual(list(same), same);
+});
