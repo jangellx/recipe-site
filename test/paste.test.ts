@@ -131,3 +131,15 @@ test("italic lines, serving ranges and lead-ins that end with a period", () => {
   assert.deepEqual(r.ingredients, ["1 leek"]);
   assert.deepEqual(r.steps, [{ title: "Roast the leek", text: "Heat the oven to 400°F." }, { title: "", text: "Stir. Then rest it for a while." }]);
 });
+
+test("an article after the steps goes in the notes", () => {
+  const recipe = "Oat Cookies\nChewy.\nIngredients\n1 cup oats\nInstructions\nMix the dough.\nBake for 10 minutes.\n";
+  for (const heading of ["WHY YOUR COOKIES ARE COMING OUT FLAT", "Why are my cookies so flat?", "## Common mistakes", "**How to store them**", "Troubleshooting:"]) {
+    const r = recipeFromText(`${recipe}${heading}\nA few things could be the cause:\nWarm pans The butter melts too soon.`);
+    assert.deepEqual(r.steps.map((s) => s.text), ["Mix the dough.", "Bake for 10 minutes."], heading);
+    assert.match(r.description, /^Chewy\.\n\nNotes:\n.+\nA few things could be the cause:\nWarm pans The butter melts too soon\.$/, heading);
+  }
+  // As a title, or in a step, the same words mean nothing special.
+  assert.equal(recipeFromText("Common Crackers\nIngredients\n1 cup flour\nSteps\n1. Bake.").title, "Common Crackers");
+  assert.equal(recipeFromText(`${recipe}Why wait? Eat them warm.`).steps.length, 3);
+});

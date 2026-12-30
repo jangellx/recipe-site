@@ -11,6 +11,9 @@ const HEADS: [Section, RegExp][] = [
   ["notes", /^((chef['’]s |cook['’]s |recipe |pro |helpful |serving |storage |optional )?(notes?|tips?|suggestions?|variations?|substitutions?|storage)|nutrition(al)?|equipment|tools|make[- ]ahead|to serve|leftovers)\b/i],
 ];
 
+// Headings for the reading matter that often follows the steps. Before them, these words could be a title or the introduction.
+const AFTER = /^(why|common|frequently asked|faqs?|troubleshooting|what (to serve|went wrong|if)|how (to|do (i|you)) (store|freeze|keep|reheat|serve|prevent|avoid|fix))\b/i;
+
 // What a chat assistant says around the recipe.
 const CHAT = /^(sure|absolutely|of course|certainly|great|here(['’]s| is| are))\b|\b(would you like|let me know|want me to|do you want|if you(['’]d| would) like,? i)\b/i;
 
@@ -126,6 +129,12 @@ export function recipeFromText(input: string): Recipe {
     const [, name, inline] = body.match(/^([^:]{3,50}?):\s*(.+)$/) ?? [, body.replace(/:$/, "")];
     const head = (hashes || !item) && name!.length <= 50 && (hashes || allBold || leadIsBold || inline || name!.split(" ").length <= 5 || /[:)]$/.test(body))
       ? HEADS.find(([, words]) => words.test(name!)) : undefined;
+    if (section === "steps" && r.steps.length && !item && AFTER.test(body) && body.length <= 80 && !/\.$/.test(body)) {
+      section = "notes";
+      title = "";
+      notes.push(body);
+      continue;
+    }
     if (head && !(inline && head[0] === "ingredients" && readFacts(body, r))) {
       section = head[0];
       group = title = "";
