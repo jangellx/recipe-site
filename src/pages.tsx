@@ -23,6 +23,7 @@ import { forOven, ovenPieces, usesOven } from "./convection";
 import { countTimes, timerNames } from "./timer-names.ts";
 import { timePieces } from "./times.ts";
 import { byWeek } from "./weeks";
+import { splitList, type SplitPiece } from "./split";
 import { TYPES, jobs, stepsToText, toJsonLd, toSlides, type Recipe, type Step } from "./recipe";
 
 export type Saved = Offered & { id: string; created_at: number; last_used_at: number | null; use_count: number; favorite: number; add_count: number; notes: string; loseit: string; butter: string };
@@ -398,10 +399,19 @@ const PhotoPlace = () => (
     <path class="to-side" d="M14.5 6h5A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 14.5 6ZM3 8h6M3 12h6M3 16h4" />
   </svg>
 );
+/** Text that lists ingredients, in pieces, so that public/app.js can show each on a line of its own when it's tapped. */
+const Listed = ({ pieces, timers }: { pieces: SplitPiece[]; timers?: boolean }) => (
+  <>{pieces.map((p) => (typeof p === "string" ? <Changed text={p} timers={timers} />
+    : "part" in p ? <span class="part"><Changed text={p.part} timers={timers} /></span>
+    : <span class="joiner"><Changed text={p.joiner} /></span>))}</>
+);
 /** A step's text. One that holds several jobs has a bullet for each, so your place is easy to find again. */
 const Jobs = ({ text, timers }: { text: string; timers?: boolean }) => {
-  const each = jobs(text);
-  return each.length > 1 ? <ul class="jobs">{each.map((j) => <li><Changed text={j} timers={timers} /></li>)}</ul> : <p><Changed text={text} timers={timers} /></p>;
+  const each = jobs(text).map(splitList);
+  const splits = (pieces: SplitPiece[]) => (pieces.length > 1 ? "splits" : undefined);
+  if (each.length > 1) return <ul class="jobs">{each.map((j) => <li class={splits(j)}><Listed pieces={j} timers={timers} /></li>)}</ul>;
+  const whole = splitList(text);
+  return <p class={splits(whole)}><Listed pieces={whole} timers={timers} /></p>;
 };
 
 const Plus = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
@@ -451,9 +461,12 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
                 <button type="button" class="round" data-move aria-label="Photo above the step" title="Move the photo" aria-pressed="false"><PhotoPlace /></button>
               </div>
             </div> : <Jobs text={s.text} timers />}
-            {/* public/app.js takes this away on HomeView, where opening the recipe already counted. */}
-            {i === slides.length - 1 && !cooked && (
-              <form method="post" action={`/r/${r.id}/cooked`} class="finish" data-finish><input type="hidden" name="back" value={back} /><button class="plain">Mark as Cooked</button></form>
+            {/* The button counts it as cooked. The link only leaves, once it's counted. public/app.js uses that on HomeView, where opening the recipe counted. */}
+            {i === slides.length - 1 && (
+              <div class="finish">
+                {!cooked && <form method="post" action={`/r/${r.id}/cooked`} data-finish><input type="hidden" name="back" value={back} /><button>Done Cooking</button></form>}
+                <a class="button" href={back} data-leave data-done hidden={!cooked}>Done Cooking</a>
+              </div>
             )}
           </section>
         ))}
@@ -496,6 +509,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
           <input type="hidden" name="on" value={convection ? "0" : "1"} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={here} />
         </form>
         <p><a class="button plain" href="/cook" data-another><Plus />Another Recipe</a></p>
+        <button type="button" class="begin" data-go="1" popovertarget="ingredients" popovertargetaction="hide"><PotIcon />Start Cooking</button>
       </div>
       {/* Not a popover: the tabs and timers beside it still work. */}
       <section id="another" class="browse" aria-label="Another recipe" tabindex={-1}>

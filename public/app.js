@@ -200,7 +200,10 @@ function readyRecipe(opened) {
     m.tabIndex = 0;
     m.title = "Weight or volume";
   }
-  if (onHomeView) document.querySelector("[data-finish]")?.remove();
+  if (onHomeView && document.querySelector("[data-finish]")) {
+    document.querySelector("[data-finish]").remove();
+    document.querySelector("[data-done]").hidden = false;
+  }
   const recipe = document.querySelector("[data-cook]");
   if (recipe && onHomeView && opened) {
     const count = () => {
@@ -220,32 +223,85 @@ function readyRecipe(opened) {
   }
   // The bullets in the steps mark your place in the recipe: tapping one fills it and all those before it, in earlier steps
   // too, and tapping the last filled one empties it. It's kept for one round of cooking, on this device.
+  // Tapping text that lists ingredients gives each a line and a circle of its own, checked in any order, and tapping the
+  // rest of the text puts it back.
   const bullets = [...document.querySelectorAll(".jobs > li")];
-  if (bullets.length) {
+  const lists = [...document.querySelectorAll(".splits")];
+  if (bullets.length || lists.length) {
     const key = `done:${location.pathname}${location.pathname.endsWith("/cook") ? location.search : ""}`;
     let place = 0; // How many are filled.
+    let have = []; // The ingredients checked, and the lists that are open, by their places on the page.
+    let open = [];
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith("done:") && !(JSON.parse(localStorage.getItem(k)).at > Date.now() - 12 * 3600_000)) localStorage.removeItem(k);
-      place = JSON.parse(localStorage.getItem(key))?.place ?? 0;
+      ({ place = 0, have = [], open = [] } = JSON.parse(localStorage.getItem(key)) ?? {});
     } catch {}
+    const button = (kind, label) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = kind;
+      b.setAttribute("aria-label", label);
+      return b;
+    };
+    // The rest of the line works too, apart from its timers and amounts, or when text is being selected.
+    const taken = (e, line) => {
+      const on = e.target.closest("a, button, [role]");
+      return (on && line.contains(on)) || String(getSelection());
+    };
+    const save = () => {
+      show();
+      try { localStorage.setItem(key, JSON.stringify({ place, have, open, at: Date.now() })); } catch {}
+    };
     const dots = bullets.map((bullet, i) => {
-      const dot = document.createElement("button");
-      dot.type = "button";
-      dot.className = "dot";
-      dot.setAttribute("aria-label", "Done to here");
+      const dot = button("dot", "Done to here");
       bullet.parentElement.classList.add("marked");
       bullet.prepend(dot);
       bullet.addEventListener("click", (e) => {
-        // The rest of the line works too, apart from its timers and amounts, or when text is being selected.
-        const on = e.target.closest("a, button, [role]");
-        if (!e.target.closest(".dot") && ((on && bullet.contains(on)) || String(getSelection()))) return;
+        if (e.target !== dot && (bullet.matches(".splits") || taken(e, bullet))) return;
         place = place === i + 1 ? i : i + 1;
-        show();
-        try { localStorage.setItem(key, JSON.stringify({ place, at: Date.now() })); } catch {}
+        save();
       });
       return dot;
     });
-    const show = () => dots.forEach((dot, i) => dot.setAttribute("aria-pressed", i < place));
+    const parts = [];
+    const spreads = lists.map((list, n) => {
+      // How many bullets come before it. It's done once more than those are filled.
+      const before = bullets.filter((b) => b !== list && b.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).length;
+      const mine = [...list.querySelectorAll(".part")].map((el) => {
+        const dot = button("dot", el.textContent);
+        el.prepend(dot);
+        return parts.push({ el, dot, before }) - 1;
+      });
+      const spread = button("spread", "List the ingredients");
+      list.append(" ", spread);
+      list.addEventListener("click", (e) => {
+        const part = open.includes(n) ? mine.find((p) => parts[p].el.contains(e.target)) : undefined;
+        if (e.target !== spread && e.target !== parts[part]?.dot && (e.target.matches(".dot") || taken(e, list))) return;
+        if (part === undefined) open = open.includes(n) ? open.filter((o) => o !== n) : [...open, n];
+        else if (place > before) {
+          // The whole line was done, and now all but this is.
+          place = before;
+          have = [...new Set([...have, ...mine])].filter((p) => p !== part);
+        } else have = have.includes(part) ? have.filter((p) => p !== part) : [...have, part];
+        save();
+      });
+      return spread;
+    });
+    const show = () => {
+      dots.forEach((dot, i) => dot.setAttribute("aria-pressed", i < place));
+      parts.forEach(({ dot, before }, p) => dot.setAttribute("aria-pressed", place > before || have.includes(p)));
+      spreads.forEach((spread, n) => {
+        const [list, on] = [lists[n], open.includes(n)];
+        spread.setAttribute("aria-expanded", on);
+        if (list.classList.contains("split") === on) return;
+        list.classList.toggle("split", on);
+        // At the end of the sentence, or of the words before the list, so it never has a line to itself.
+        const focused = document.activeElement === spread;
+        if (on) list.querySelector(".joiner, .part").before(spread);
+        else list.append(spread);
+        if (focused) spread.focus();
+      });
+    };
     show();
   }
 }

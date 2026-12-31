@@ -46,6 +46,7 @@ document.addEventListener("click", (e) => {
   const by = e.target.closest("[data-go]");
   if (!by) return;
   e.preventDefault(); // Start Cooking is a link, for when there's no script
+  if (ingredients.contains(by)) ingredients.hidePopover();
   goTo(place.slide + Number(by.dataset.go));
 });
 document.addEventListener("keydown", (e) => {
@@ -246,6 +247,8 @@ async function closeTab() {
   showTabs();
   tick();
 }
+/** Once it's done, it begins again the next time. */
+const startOver = () => { for (const kind of ["cook", "done"]) localStorage.removeItem(`${kind}:${page}`); };
 /** Leaving the only recipe, so the next one starts by itself. */
 const leave = () => write("cooking", { tabs: tabs.filter((t) => path(t.page) !== path(page)), at: Date.now() });
 
@@ -311,6 +314,7 @@ document.addEventListener("click", (e) => {
     e.preventDefault();
     open(link.pathname + link.search);
   } else if (link.matches("[data-leave]")) {
+    if (link.matches("[data-done]")) startOver();
     if (tabs.length < 2) return leave();
     e.preventDefault();
     closeTab();
@@ -318,13 +322,16 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("submit", async (e) => {
   if (!e.target.matches("[data-finish]")) return;
-  if (tabs.length < 2) return leave();
+  if (tabs.length < 2) {
+    startOver();
+    return leave();
+  }
   e.preventDefault();
   const form = e.target;
   try {
     const res = await fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual" });
     if (res.type !== "opaqueredirect") throw new Error(res.status);
-    form.remove();
+    startOver();
     closeTab();
   } catch {
     delete form.dataset.sent;

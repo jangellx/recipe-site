@@ -83,6 +83,14 @@ li:has(> .change[open]) > :first-child { margin-right: 3.25rem; }
 .dot { position: absolute; top: calc(.5lh - 1.1rem); right: calc(100% - .9rem); width: 2.4rem; height: 2.2rem; min-height: 0; padding: 0; background: none; touch-action: manipulation; }
 .dot::before { content: ""; position: absolute; right: 1.25rem; width: .6em; height: .6em; border: 2px solid var(--accent); border-radius: 50%; }
 .dot[aria-pressed="true"]::before { background: var(--accent); }
+/* Text that lists ingredients, and the same laid out with a line for each. The small lines at its end say it can be. */
+.splits:has(.spread) { cursor: pointer; }
+.spread { min-height: 0; padding: .3em; margin: -.3em; background: none; vertical-align: middle; touch-action: manipulation; }
+.spread::before { content: ""; width: .8em; height: .6em; background: linear-gradient(var(--accent) 0 0) 0 0 / 100% 2px, linear-gradient(var(--accent) 0 0) 0 50% / 100% 2px, linear-gradient(var(--accent) 0 0) 0 100% / 100% 2px; background-repeat: no-repeat; }
+.splits:not(.split) .part .dot, .split > .joiner { display: none; }
+.split > .part { display: block; position: relative; margin: .25em 0; padding-left: 1.4em; }
+.split > .part .dot { right: calc(100% - .9rem - 1.4em); }
+.split > .part:has(.dot[aria-pressed="true"]) { color: var(--soft); text-decoration: line-through; }
 .steps { padding-left: 1.6rem; margin: 0; max-width: 40rem; }
 .steps > li { margin-bottom: 1.1rem; padding-left: .4rem; }
 .steps > li::marker { font-weight: 700; color: var(--accent); }

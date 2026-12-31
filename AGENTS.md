@@ -18,6 +18,7 @@ A recipe library for one person, on Cloudflare Workers (Hono, server-rendered JS
 | `src/deliveries.ts`, `src/variants.ts`, `src/swaps.ts`, `src/weeks.ts` | Blue Apron |
 | `src/shopping.ts`, `src/aisles.ts` | The shopping list |
 | `src/amounts.ts` | Adds each ingredient's amount to the steps, as they're shown |
+| `src/split.ts` | Finds the lists of ingredients in a step, to show one on each line when tapped |
 | `src/convert.ts` | The weight or volume an amount changes to when it's tapped |
 | `src/butter.ts` | Salted or unsalted butter, and the salt to go with it |
 | `src/changes.ts` | Your own ingredient changes, on a recipe or the shopping list |
@@ -97,6 +98,7 @@ The smoke test signs in, imports, edits and deletes against the local database. 
 - `jobs` in `src/recipe.ts` gives each separate job in a step a bullet, here and on the recipe page. It isn't in the JSON-LD. `public/app.js` makes the bullets circles that mark your place in the whole recipe, so filling one fills those in earlier steps too. Bullets take more room than a paragraph, so check the fit with and without the timer bar.
 - Several recipes are swapped in place by `change` in `public/cook.js`, never by loading a page: a new page is silent until it's tapped, and leaves full screen. So whatever a recipe's page needs doing by script goes in `readyRecipe` in `public/app.js`, or in `change`, and nothing may hold on to one recipe's elements.
 - The tabs take 2.7rem of the width, so check the fit with them too. A recipe has one tab, whatever its size, and a color (`tint-0` to `tint-5`) that shows only while there's more than one, or while you pick another. The list to pick from (`.browse`) isn't a popover, since the tabs and timers around it have to keep working.
+- `src/split.ts` must never take a string of things to do for a list of ingredients. Add lookalikes to `test/split.test.ts`, and after changing it, read what it does to every saved recipe. Its pieces only mark the sentence, which stays whole, so timers and amounts are found as before.
 - It has no JSON-LD, so that HomeView doesn't put its own cooking view in front of it.
 - A timer is only ever the time it ends. Never count down a number: pages are paused while Safari is in the background. They all count on the clock's whole seconds, so they change together.
 - A timer is named after its food (`src/timer-names.ts`), in a word or two. A general name is better than a wrong one. After changing it, read the names it gives every saved recipe.
