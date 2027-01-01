@@ -192,6 +192,7 @@ document.addEventListener("submit", async (e) => {
 // 1088 x 1088 pixels, so 544 points at 2x, where the shortest iPhone is 568. Opening a recipe there counts it as cooked. A page that
 // Safari brings back by itself doesn't count, nor one it loads before you go to it.
 const onHomeView = Math.max(screen.width, screen.height) <= 560;
+document.documentElement.classList.toggle("homeview", onHomeView);
 // Gets a recipe on the page ready. public/cook.js does it again for each one it opens in a tab. `opened` is whether that
 // was just asked for, and not a page brought back.
 function readyRecipe(opened) {

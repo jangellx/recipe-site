@@ -154,6 +154,13 @@ body:not(.picking) .browse { visibility: hidden; translate: -100%; }
 .begin { position: sticky; bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; gap: .5rem; margin: 0 .5rem 0 auto; box-shadow: 0 2px 12px rgb(0 0 0 / .35); }
 .begin svg { width: 1.4rem; height: 1.4rem; flex: none; }
 .stepping .begin { display: none; }
+/*
+ * HomeView's Safari leaves a gap of its own under the address bar, so the top needs hardly any more until the bar is put
+ * away. The button goes lower than the list's own padding, which sticking counts from.
+ */
+.homeview body.cooking { --lift: max(.1rem, min(.6rem, 100dvh - 100svh), env(safe-area-inset-top)); --top: calc(var(--lift) + 3.35rem); }
+.homeview .slide-top { padding-top: var(--lift); }
+.homeview .begin { bottom: -.4rem; }
 .cooking .full { fill: currentColor; stroke: none; }
 .tick { stroke: var(--accent); stroke-width: 1.4; }
 .cover .tick { stroke: #1f4e5f; }
