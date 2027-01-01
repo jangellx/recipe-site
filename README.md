@@ -111,7 +111,7 @@ A step's photo fills the screen when it's tapped. The button on it puts photos a
 
 On a large screen everything grows, to be read from a few feet away, and a computer gets arrows in place of swipes. On a small one, swiping up makes Safari put its address bar away. Done Cooking, on the last step, counts the recipe as cooked and closes it. On HomeView, opening the recipe already counted it, so there it only closes.
 
-Text that lists three or more ingredients ("whisk the flour, sugar and salt") ends in three small lines. Tap it to give each ingredient a line to check off, and tap it again to put it back. This works on the recipe's own page too (`src/split.ts`).
+Text that lists ingredients, even two ("whisk the flour and sugar"), ends in three small lines. Tap it to give each ingredient a line to check off, and tap it again to put it back. This works on the recipe's own page too (`src/split.ts`).
 
 To make several recipes at once, tap Another Recipe on the first page or below the ingredients. Each recipe then has a tab down the left side, in its own color, with a + below them for more. The list to pick from (`/cook`) starts with what's on your shopping list, at the size you chose there. While you pick, the tabs move to the right, with an X above them to go back without picking, and the timers stay below. Starting another recipe from its own page adds a tab too. Closing a recipe, or tapping Done Cooking, closes its tab and leaves its timers running. Timers are shared, and colored to match their recipe's tab. When one finishes, its tab pulses as well, unless it's the one you're on. The tabs are kept on that device for 12 hours.
 

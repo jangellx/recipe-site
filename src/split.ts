@@ -6,7 +6,8 @@
 /** A piece of the text as it is, an ingredient, or what's only needed between them while they're in a sentence. */
 export type SplitPiece = string | { part: string } | { joiner: string };
 
-const FEWEST = 3;
+// Salt and pepper come up in most steps, and alone aren't worth a list.
+const SEASONING = /^(?:\P{L}*(?:kosher|sea|black|ground|freshly|salt|the|and|pepper))+\P{L}*$/iu;
 // The marks are explained in src/amounts.ts. Here each marked thing becomes a run of one letter, as long as it was, so
 // that places stay right: N for an ingredient, P for what's in brackets, Q for an amount, T for a temperature.
 const run = (letter: string) => (s: string) => letter.repeat(s.length);
@@ -46,7 +47,7 @@ export function splitList(text: string): SplitPiece[] {
   };
   for (const list of seen.matchAll(LIST)) {
     const joins = [...list[0].matchAll(new RegExp(JOIN, "giu"))];
-    if (joins.length + 1 < FEWEST || (list[0].match(new RegExp(N, "g")) ?? []).length < 2) continue;
+    if (SEASONING.test(text.slice(list.index, list.index + list[0].length).replace(/\([^()]*\)/g, "")) || (list[0].match(new RegExp(N, "g")) ?? []).length < 2) continue;
     // "until the chicken, peppers and onions are browned"
     const sentence = seen.slice(0, list.index).split(/[.;!?]\s/).at(-1)!;
     if (/\b(?:until|once|when|if|while|after)\b[^,]*$/i.test(sentence) || /^\s+(?:is|are|has|have|should|will|can)\b/i.test(seen.slice(list.index + list[0].length))) continue;

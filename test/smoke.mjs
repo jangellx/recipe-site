@@ -226,8 +226,9 @@ assert.ok(review.includes(`Pasted ${tag}`) && !review.includes("<script>x") && !
 assert.ok(!(await (await go("/")).text()).includes(`Pasted ${tag}`));
 assert.match(await (await go("/add/text", { form: { text: "hello" } })).text(), /find ingredients or steps/);
 
-// Use counting: looking after saving isn't a use; two opens in a row are one.
-const uses = async () => /Most used<\/h2>[\s\S]*?<\/section>/.exec(await (await go("/")).text())?.[0].includes(path) ?? false;
+// Use counting: looking after saving isn't a use, but opening it is, which puts it first of the recently used. Most Used
+// only has room for a few, so it may not get there.
+const uses = async () => /href="(\/r\/\w+)/.exec(await (await go("/?sort=recent")).text())?.[1] === path;
 assert.equal(await uses(), false);
 await go(path); await go(path);
 assert.equal(await uses(), true);
