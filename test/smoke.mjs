@@ -544,7 +544,7 @@ assert.match(await page$(), /On your shopping list/);
   assert.deepEqual([await view("/"), await view("/shopping?by=choose")], ["grid", "list"]);
   assert.equal((await go("/view", { form: { page: "constructor", list: "1" } })).status, 404);
   // The Devices page's tabs each have only their own part.
-  for (const [by, has] of [["", "Signed-in devices"], ["backup", "Download everything"], ["timers", ["Try the timer sound", "Try system timers"]], ["nonsense", "Signed-in devices"]]) {
+  for (const [by, has] of [["", "Signed-in devices"], ["backup", "Download everything"], ["timers", ["Try the timer sound", "Try it with the screen locked", "Try system timers"]], ["nonsense", "Signed-in devices"]]) {
     assert.deepEqual([...(await (await go(`/devices?by=${by}`)).text()).matchAll(/<h2>([^<]*)/g)].map((m) => m[1]), [has].flat());
   }
 }

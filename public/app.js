@@ -393,6 +393,67 @@ for (const button of document.querySelectorAll("[data-try]")) button.addEventLis
   }
 });
 
+// Whether a sound that's already playing goes on once the screen locks, when the page itself may be stopped.
+/** The chime with `seconds` of silence before it, as one file, so nothing has to run for it to play. */
+async function lateChime(seconds) {
+  const wav = new Uint8Array(await (await fetch(document.querySelector("[data-chime]").href)).arrayBuffer());
+  const head = new DataView(wav.slice(0, 44).buffer); // public/chime.wav has the plainest kind of header
+  const quiet = head.getUint32(28, true) * seconds;
+  head.setUint32(4, head.getUint32(4, true) + quiet, true);
+  head.setUint32(40, head.getUint32(40, true) + quiet, true);
+  return URL.createObjectURL(new Blob([head, new Uint8Array(quiet), wav.slice(44)], { type: "audio/wav" }));
+}
+const lockTest = document.querySelector("[data-lock-test]");
+let stopLockTest;
+lockTest?.addEventListener("click", async () => {
+  if (stopLockTest) return stopLockTest("Stopped.");
+  const said = document.querySelector("[data-locked]");
+  const player = new Audio(SILENCE);
+  const label = lockTest.textContent;
+  let [began, last, longest, back, hidden] = [0, 0, 0, "", false];
+  const look = () => {
+    if (!began) return;
+    const now = Date.now();
+    if (document.visibilityState === "hidden") hidden = true;
+    if (now - last > longest) {
+      longest = now - last;
+      back = `${player.currentTime.toFixed(0)} s into the sound, ${((now - began) / 1000).toFixed(0)} s after starting`;
+    }
+    last = now;
+    if (!player.ended) said.textContent = `Lock the screen now. The chime is ${Math.max(0, Math.ceil(60 - player.currentTime))} seconds away${player.paused ? ", but the sound has stopped" : ""}.`;
+  };
+  const ticks = setInterval(look, 500);
+  document.addEventListener("visibilitychange", look);
+  stopLockTest = (text) => {
+    clearInterval(ticks);
+    document.removeEventListener("visibilitychange", look);
+    player.pause();
+    if (player.src !== SILENCE) URL.revokeObjectURL(player.src);
+    lockTest.textContent = label;
+    stopLockTest = undefined;
+    said.textContent = text;
+  };
+  lockTest.textContent = "Stop";
+  said.textContent = "Starting…";
+  player.addEventListener("ended", () => {
+    if (!began) return; // That was the silence the tap allowed
+    look();
+    const ran = longest < 3000 ? "The page kept running the whole time" : `The page stopped for ${(longest / 1000).toFixed(0)} s, and came back ${back}`;
+    stopLockTest?.(`Done. ${ran}. It ${hidden ? "was" : "was never"} told it was hidden.`);
+  });
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+    await player.play(); // At once, while the tap still counts
+    const late = await lateChime(60);
+    if (!stopLockTest) return URL.revokeObjectURL(late);
+    player.src = late;
+    await player.play();
+    began = last = Date.now();
+  } catch (e) {
+    stopLockTest?.(`Failed, ${e.name}: ${e.message}`);
+  }
+});
+
 const screenNote = document.querySelector("[data-screen]");
 if (screenNote) {
   screenNote.hidden = false;
