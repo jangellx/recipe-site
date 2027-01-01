@@ -431,7 +431,7 @@ export function CookPage({ recipe, changes, swaps, convection, size, units, back
   });
   return (
     <Layout title={r.title} cooking head={<><link rel="stylesheet" href="/cook.css" /><script type="module" src="/cook.js"></script></>}>
-      <div class="slides" role="group" aria-label="Steps" data-cook={`/r/${r.id}/cooked`}>
+      <div class="slides" role="group" aria-label="Steps" data-cook={`/r/${r.id}/cooked`} data-minutes={r.total_minutes ? String(r.total_minutes) : undefined}>
         <section class="slide cover" aria-label={r.title}>
           {r.image ? <img src={r.image} alt="" /> : <MealPicture type={r.type} />}
           <div class="cover-top">

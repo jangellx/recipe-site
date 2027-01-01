@@ -16,7 +16,10 @@ const KEEP = 12 * 3600_000;
 for (const key of Object.keys(localStorage)) if (key.startsWith("cook:") && !(read(key, {}).at > Date.now() - KEEP)) localStorage.removeItem(key);
 const placeIn = (page) => ({ slide: 0, have: [], ...read(`cook:${page}`, {}) });
 let place = placeIn(page);
-const remember = () => write(`cook:${page}`, { ...place, at: Date.now() });
+const remember = () => {
+  write(`cook:${page}`, { ...place, at: Date.now() });
+  touch();
+};
 
 const goTo = (n, smooth = true) => {
   const to = Math.max(0, Math.min(all.length - 1, n));
@@ -108,24 +111,45 @@ const picker = document.querySelector("#another");
 const ingredients = document.querySelector("#ingredients");
 const TINTS = 6; // How many colors there are in public/cook.css
 const path = (page) => page.split("?")[0]; // A recipe has one tab, whatever its size
+// A tab closes by itself after twice its recipe's time, counted from when you last used it or its last timer ended. Short
+// recipes get longer, since dinner can wait, and one that doesn't say gets 4 hours. The recipe on the page always stays.
+const HOUR = 3600_000;
+const lasts = ({ minutes }) => (minutes ? Math.min(KEEP, Math.max(2 * HOUR, minutes * 2 * 60_000)) : 4 * HOUR);
+const current = (t) => path(t.page) === path(page)
+  || Math.max(t.used, ...timers.filter((o) => path(o.page) === path(t.page)).map((o) => o.end)) > Date.now() - lasts(t);
 const openTabs = () => {
-  const { at, tabs = [] } = read("cooking", {});
-  return at > Date.now() - KEEP ? tabs : [];
+  const { at = 0, tabs = [] } = read("cooking", {});
+  return tabs.map((t) => ({ used: at, ...t })).filter(current);
 };
 let tabs = [];
 const tabOf = (page) => tabs.find((t) => path(t.page) === path(page));
 const saveTabs = () => write("cooking", { tabs, at: Date.now() });
+/** Notes that the recipe on the page is in use. */
+function touch() {
+  const mine = tabOf(page);
+  if (!mine) return;
+  mine.used = Date.now();
+  saveTabs();
+}
+function closeOld() {
+  if (tabs.every(current)) return;
+  for (const t of tabs) if (!current(t)) parked.delete(t.page);
+  tabs = tabs.filter(current);
+  saveTabs();
+  showTabs();
+}
 
 /** Adds the recipe on the page to the tabs, unless it's there. */
 function join() {
   tabs = openTabs();
   const mine = tabOf(page);
-  if (mine) mine.page = page;
+  const now = { page, minutes: Number(slides.dataset.minutes) || 0, used: Date.now() };
+  if (mine) Object.assign(mine, now);
   else {
     // A closed tab's color isn't used again while a timer has it.
     const used = [...tabs, ...timers].map((t) => t.tint);
     const free = [...Array(TINTS).keys()].find((n) => !used.includes(n));
-    tabs.push({ page, title: document.title, tint: free ?? tabs.length % TINTS });
+    tabs.push({ ...now, title: document.title, tint: free ?? tabs.length % TINTS });
   }
   saveTabs();
 }
@@ -169,7 +193,7 @@ async function load(to) {
 function readPage(doc) {
   const from = doc.querySelector(".slides");
   if (!from) throw new Error("Not a recipe");
-  return { fresh: true, title: doc.title, cook: from.dataset.cook, slides: [...from.children], list: [...doc.querySelector("#ingredients").children] };
+  return { fresh: true, title: doc.title, cook: from.dataset.cook, minutes: from.dataset.minutes ?? "", slides: [...from.children], list: [...doc.querySelector("#ingredients").children] };
 }
 let turn = 0; // Only the last tab tapped opens, however long each takes
 async function change(to) {
@@ -183,11 +207,13 @@ async function change(to) {
     return false;
   }
   if (mine !== turn) return false;
-  parked.set(page, { title: document.title, cook: slides.dataset.cook, slides: all, list: [...ingredients.children] });
+  touch();
+  parked.set(page, { title: document.title, cook: slides.dataset.cook, minutes: slides.dataset.minutes ?? "", slides: all, list: [...ingredients.children] });
   page = to;
   history.replaceState(null, "", to);
   document.title = next.title;
   slides.dataset.cook = next.cook;
+  slides.dataset.minutes = next.minutes;
   slides.replaceChildren(...next.slides);
   ingredients.replaceChildren(...next.list);
   all = next.slides;
@@ -250,7 +276,10 @@ async function closeTab() {
 /** Once it's done, it begins again the next time. */
 const startOver = () => { for (const kind of ["cook", "done"]) localStorage.removeItem(`${kind}:${page}`); };
 /** Leaving the only recipe, so the next one starts by itself. */
-const leave = () => write("cooking", { tabs: tabs.filter((t) => path(t.page) !== path(page)), at: Date.now() });
+const leave = () => {
+  tabs = tabs.filter((t) => path(t.page) !== path(page));
+  saveTabs();
+};
 
 const search = picker.querySelector("[type=search]");
 function narrow() {
@@ -424,6 +453,7 @@ function start(button) {
 
 const tintOf = (t) => tabOf(t.page)?.tint ?? t.tint;
 function tick() {
+  closeOld();
   timers.sort((a, b) => a.end - b.end);
   const ringing = timers.filter((t) => left(t) <= 0);
   document.body.classList.toggle("timing", timers.length > 0);
